@@ -1545,6 +1545,24 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                 />
               </label>
             </div>
+            {isConsultant && (
+              /* I valori di riferimento, come suggerimento e non come
+                 predefinito: la durata la stabilisce l'OSA nel suo manuale, e
+                 scriverla d'ufficio su tutte le aziende vorrebbe dire
+                 decidere al posto suo. Qui si propone, con la fonte accanto,
+                 e si riempie con un clic. */
+              <p className="sub" style={{ margin: "0 0 8px" }}>
+                Valori di riferimento per la ristorazione: <strong>3 giorni</strong> a 0/+3 °C per
+                le preparazioni cotte e raffreddate rapidamente (Arrêté 21/12/2009, All. IV;
+                Cold Food Storage Chart USDA-FSIS) e <strong>3 mesi</strong> a −18 °C come termine
+                prudenziale per i congelati in azienda, dove le fonti danno da 2 a 12 mesi secondo
+                il prodotto.{" "}
+                <button type="button" className="link-btn"
+                  onClick={() => { setCookedShelfLife("3"); setFrozenShelfLife("3"); }}>
+                  Usa questi valori
+                </button>
+              </p>
+            )}
             <p className="sub" style={{ marginTop: 0 }}>
               Quanto si tiene un prodotto lavorato in azienda, come l'operatore l'ha stabilito nel
               manuale di autocontrollo. Serve ai cartellini: scritta la durata, l'etichetta stampa
