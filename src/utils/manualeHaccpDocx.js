@@ -846,11 +846,28 @@ export function corpoManuale(dossier) {
     // Il loro tempo di vita non sta sull'etichetta di nessuno, lo decide
     // l'azienda - e se non e' scritto da qualche parte non lo decide nessuno.
     ["Semilavorati e preparati del laboratorio", "Refrigerazione in contenitore chiuso o coperto, con cartellino di identificazione e data di produzione; impiego entro 48 ore dalla preparazione"],
+    // Le durate dichiarate dall'azienda in Configurazione. Compaiono solo
+    // se sono state dichiarate: un termine non deciso non si stampa, e il
+    // prospetto resta come prima.
+    ...(azienda.cooked_shelf_life_days ? [[
+      "Preparazioni cotte e raffreddate rapidamente",
+      `Refrigerazione a 0/+3 °C per non più di ${azienda.cooked_shelf_life_days} giorni dalla produzione; il cartellino riporta la data entro cui consumare`,
+    ]] : []),
+    ...(azienda.frozen_shelf_life_months ? [[
+      "Prodotti congelati in azienda",
+      `Congelatore a non più di −18 °C per non più di ${azienda.frozen_shelf_life_months} mesi dalla data di congelamento; il cartellino riporta la data entro cui consumare`,
+    ]] : []),
     ["Conserve e prodotti in barattolo", "Ambiente; dopo l'apertura travaso in contenitore idoneo, refrigerazione ed etichettatura con la data di apertura"],
     ["Oli e grassi", "Ambiente, al riparo dalla luce e da fonti di calore"],
     ["Bevande", "Ambiente o refrigerazione secondo l'etichetta"],
   ], [3000, 6360]));
   b.push(par("", { after: 160 }));
+  if (azienda.cooked_shelf_life_days || azienda.frozen_shelf_life_months) {
+    // Da dove vengono quei numeri: un termine senza motivazione, in
+    // ispezione, e' un numero scritto a caso. Questi sono i riferimenti
+    // riconosciuti per la ristorazione.
+    b.push(p("I termini di conservazione sopra indicati sono quelli adottati dall'impresa e non superano i valori di riferimento per la ristorazione: non oltre tre giorni a 0/+3 °C per le preparazioni cotte e raffreddate rapidamente (Arrêté du 21 décembre 2009, All. IV; Cold Food Storage Chart USDA-FSIS), e i termini di qualita' dei prodotti congelati a −18 °C indicati dalle stesse fonti. Vale comunque il termine piu' breve fra quello qui dichiarato e quello indicato dal produttore della materia prima impiegata.", { size: 20 }));
+  }
   b.push(p("I prodotti preparati hanno una doppia destinazione d'uso: consumo immediato all'interno del locale e vendita da asporto. Per l'asporto il prodotto è confezionato in contenitori idonei al contatto con gli alimenti; il personale informa il cliente che il prodotto è destinato al consumo in tempi brevi e che, se non consumato subito, va conservato in frigorifero."));
   b.push(p("Ogni preparato che non viene impiegato subito è coperto o riposto in contenitore chiuso e porta un cartellino con la denominazione e la data di produzione. Senza l'indicazione della data di produzione non è possibile stabilire se un preparato sia ancora utilizzabile: la decisione non deve mai basarsi sul solo aspetto o odore del prodotto. Salvo diversa indicazione scritta nella scheda di lavorazione, i semilavorati si impiegano entro 48 ore dalla preparazione; oltre quel termine si eliminano."));
   b.push(p(inApp
