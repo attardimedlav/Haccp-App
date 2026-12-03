@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { CheckCircle2, CalendarClock, Download, Wrench, Droplets, SprayCan, Settings2, RefreshCw, Lock, Users, BookOpen, Layers, ListOrdered, FileText, Paperclip, KeyRound, PenLine, Trash2, ClipboardCheck, Printer } from "lucide-react";
+import { CheckCircle2, CalendarClock, Download, Wrench, Droplets, SprayCan, Settings2, RefreshCw, Lock, Users, BookOpen, Layers, ListOrdered, FileText, Paperclip, KeyRound, PenLine, Trash2, ClipboardCheck, Printer, AlertTriangle } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { useTable } from "../hooks/useTable";
 import { downloadReminderICS, elencoPromemoria } from "../hooks/useReminders";
@@ -351,8 +351,8 @@ export default function Configurazione({ onVai, subTabIniziale }) {
     label_height_mm: Math.max(10, Math.min(200, Number(labelHeight) || 29)),
     label_sale_width_mm: Number(labelSaleWidth) ? Math.max(10, Math.min(120, Number(labelSaleWidth))) : null,
     label_sale_height_mm: Number(labelSaleHeight) ? Math.max(10, Math.min(200, Number(labelSaleHeight))) : null,
-    cooked_shelf_life_days: Number(cookedShelfLife) ? Math.max(1, Math.min(90, Number(cookedShelfLife))) : null,
-    frozen_shelf_life_months: Number(frozenShelfLife) ? Math.max(1, Math.min(36, Number(frozenShelfLife))) : null,
+    cooked_shelf_life_days: Number(cookedShelfLife) ? Math.max(1, Math.min(10, Number(cookedShelfLife))) : null,
+    frozen_shelf_life_months: Number(frozenShelfLife) ? Math.max(1, Math.min(24, Number(frozenShelfLife))) : null,
     has_hood: hasHood,
     ice_machine_cleaning_days: Math.max(1, parseInt(iceMachineDays, 10) || 30),
     haccp_manual_source: manualSource,
@@ -1473,6 +1473,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                 Larghezza (mm)
                 <input
                   type="number" min="10" max="120" value={labelWidth} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setLabelWidth(e.target.value)}
                   className="full-input" style={{ width: 90 }}
                 />
@@ -1481,6 +1482,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                 Altezza (mm)
                 <input
                   type="number" min="10" max="200" value={labelHeight} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setLabelHeight(e.target.value)}
                   className="full-input" style={{ width: 90 }}
                 />
@@ -1500,6 +1502,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                 Larghezza (mm)
                 <input
                   type="number" min="10" max="120" value={labelSaleWidth} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setLabelSaleWidth(e.target.value)}
                   placeholder="non impostato"
                   className="full-input" style={{ width: 130 }}
@@ -1509,6 +1512,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                 Altezza (mm)
                 <input
                   type="number" min="10" max="200" value={labelSaleHeight} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setLabelSaleHeight(e.target.value)}
                   placeholder="non impostato"
                   className="full-input" style={{ width: 130 }}
@@ -1529,7 +1533,8 @@ export default function Configurazione({ onVai, subTabIniziale }) {
               <label className="field-label" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 Cotti raffreddati (giorni)
                 <input
-                  type="number" min="1" max="90" value={cookedShelfLife} disabled={!isConsultant}
+                  type="number" min="1" max="10" value={cookedShelfLife} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setCookedShelfLife(e.target.value)}
                   placeholder="non dichiarata"
                   className="full-input" style={{ width: 130 }}
@@ -1538,7 +1543,8 @@ export default function Configurazione({ onVai, subTabIniziale }) {
               <label className="field-label" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 Congelati in azienda (mesi)
                 <input
-                  type="number" min="1" max="36" value={frozenShelfLife} disabled={!isConsultant}
+                  type="number" min="1" max="24" value={frozenShelfLife} disabled={!isConsultant}
+                  onWheel={(e) => e.currentTarget.blur()}
                   onChange={(e) => setFrozenShelfLife(e.target.value)}
                   placeholder="non dichiarata"
                   className="full-input" style={{ width: 130 }}
@@ -1561,6 +1567,20 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                   onClick={() => { setCookedShelfLife("3"); setFrozenShelfLife("3"); }}>
                   Usa questi valori
                 </button>
+              </p>
+            )}
+            {(Number(cookedShelfLife) > 3 || Number(frozenShelfLife) > 6) && (
+              /* Un termine piu' lungo del riferimento non e' vietato: e'
+                 ammesso se l'operatore lo sostiene con studi di durabilita'
+                 (art. 3 e All. II del Reg. CE 2073/2005). Ma deve saperlo,
+                 perche' e' lui che in ispezione deve tirarli fuori. */
+              <p className="sub" style={{ margin: "0 0 8px", color: "#8A5A00" }}>
+                <AlertTriangle size={13} />{" "}
+                {Number(cookedShelfLife) > 3 && `${cookedShelfLife} giorni superano il riferimento di 3 per i cotti raffreddati. `}
+                {Number(frozenShelfLife) > 6 && `${frozenShelfLife} mesi superano i 6 che l'azienda regge senza studi: le fonti arrivano a 12 solo per il pollame intero. `}
+                Un termine più lungo è ammesso solo se sostenuto da studi di durabilità documentati
+                (art. 3 e All. II del Reg. CE 2073/2005), da conservare insieme al manuale: il
+                manuale lo dichiara, e in ispezione vanno esibiti.
               </p>
             )}
             <p className="sub" style={{ marginTop: 0 }}>
