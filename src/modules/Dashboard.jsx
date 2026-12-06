@@ -6,6 +6,7 @@ import { useAuth } from "../AuthContext";
 import { WATER_TANK_CONTROL_TYPE } from "./AcquePotabili";
 import { PLAN_TYPE } from "./Documenti";
 import { expiryInfo, FORMAZIONE_ROLE, eDatoreDi } from "./SicurezzaLavoro";
+import { famigliaCorso } from "./Formazione";
 import { riassuntoPerArea } from "../utils/pianoPulizie";
 import { inForza, nomiCessati, nonCessato } from "../utils/dipendenti";
 
@@ -315,7 +316,12 @@ export default function Dashboard({ goTo, openWorkSafety }) {
   // eccezione — per questo qui non si esclude nessuno. Finché la Panoramica
   // guardava solo i corsi di sicurezza, una persona senza alimentarista non
   // compariva da nessuna parte.
-  const corsoAlimentarista = (c) => /aliment/i.test(String(c?.course || ""));
+  // Il riconoscitore e' quello della pagina Formazione, importato: lo stesso
+  // corso si chiama in piu' modi ("Formazione alimentaristi", "Corso per
+  // personale qualificato della ristorazione addetti di livello di rischio 2")
+  // e con due regole separate la Panoramica diceva «mancante» mentre
+  // l'attestato era caricato. Una regola sola, in un posto solo.
+  const corsoAlimentarista = (c) => famigliaCorso(c?.course) === "Alimentaristi (HACCP)";
   const corsiDi = (e) => {
     const k = chiave(`${e.first_name} ${e.last_name}`);
     return corsiHaccp.items.filter((c) =>

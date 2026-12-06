@@ -71,7 +71,7 @@ function AttachmentLink({ path }) {
 // I titoli non sono mai scritti allo stesso modo ("Formazione alimentaristi -
 // Rischio 2 (Cat. A)", "Corso Alimentaristi … — aggiornamento"), quindi la
 // famiglia del corso si riconosce dalle parole e non dal titolo esatto.
-function famigliaCorso(titolo) {
+export function famigliaCorso(titolo) {
   const t = String(titolo || "").toLowerCase();
   // Lo stesso corso ha due nomi, e tutti e due sono corretti: gli enti
   // siciliani lo intestano "Formazione alimentaristi" oppure "Corso di
