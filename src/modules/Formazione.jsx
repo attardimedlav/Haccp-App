@@ -73,7 +73,15 @@ function AttachmentLink({ path }) {
 // famiglia del corso si riconosce dalle parole e non dal titolo esatto.
 function famigliaCorso(titolo) {
   const t = String(titolo || "").toLowerCase();
+  // Lo stesso corso ha due nomi, e tutti e due sono corretti: gli enti
+  // siciliani lo intestano "Formazione alimentaristi" oppure "Corso di
+  // formazione per personale qualificato della ristorazione addetti di
+  // livello di rischio 1/2". Senza la seconda forma la stessa persona si
+  // sdoppiava in due schede, e quella dell'alimentarista restava rossa con
+  // «nessun attestato» mentre l'attestato era li' sotto, in una scheda sua.
   if (/aliment/.test(t)) return "Alimentaristi (HACCP)";
+  if (/personale qualificato della ristorazione/.test(t)) return "Alimentaristi (HACCP)";
+  if (/addett[oi]\b[^.]*livello di rischio/.test(t)) return "Alimentaristi (HACCP)";
   if (/primo soccorso/.test(t)) return "Primo soccorso";
   if (/antincendi|incendi/.test(t)) return "Antincendio";
   if (/\brls\b|rappresentante dei lavoratori/.test(t)) return "RLS";
