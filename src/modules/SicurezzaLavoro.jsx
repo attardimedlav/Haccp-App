@@ -493,6 +493,80 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
       })
     : allegatiItems;
 
+  // --- Informazione dei lavoratori, uno per uno (06/12/2026) ---
+  // L'informazione dell'art. 36 si da' a ogni lavoratore e si dimostra per
+  // ogni lavoratore: un verbale collettivo firmato da tutti va bene, ma chi
+  // consegna foglio per foglio aveva una pagina che mostrava i documenti e
+  // non le persone, e quindi non si vedeva chi mancava. Qui l'elenco parte
+  // dal personale in forza.
+  // Il legame fra foglio e persona sta nel titolo, dopo il trattino lungo:
+  // cosi' non serve una colonna nuova e il filtro per prefisso che gia'
+  // esiste continua a riconoscere questi documenti come verbali di
+  // informazione.
+  const nomeNormalizzato = (t) =>
+    String(t || "").trim().toLowerCase().replace(/\s+/g, " ").split(" ").sort().join(" ");
+  const nomeDalTitolo = (titolo) => {
+    const parti = String(titolo || "").split("\u2014");
+    return parti.length > 1 ? parti[parti.length - 1].trim() : "";
+  };
+
+  const nomiInForza = employees
+    .map((e) => `${e.first_name || ""} ${e.last_name || ""}`.trim())
+    .filter(Boolean);
+  const chiaviInForza = new Set(nomiInForza.map(nomeNormalizzato));
+
+  const lavoratoriInformazione = [...new Set(nomiInForza)]
+    .sort((a, b) => a.localeCompare(b, "it"))
+    .map((nome) => ({
+      nome,
+      doc: allegatiDellaPagina
+        .filter((d) => nomeNormalizzato(nomeDalTitolo(d.title)) === nomeNormalizzato(nome))
+        .sort((a, b) => new Date(b.doc_date || 0) - new Date(a.doc_date || 0))[0] || null,
+    }));
+
+  // Nell'elenco sotto restano i verbali collettivi: i fogli intestati a una
+  // persona si vedono gia' accanto al suo nome, e mostrarli due volte
+  // farebbe sembrare che siano il doppio.
+  const allegatiVisibili =
+    pagina?.id === "informazione"
+      ? allegatiDellaPagina.filter((d) => !chiaviInForza.has(nomeNormalizzato(nomeDalTitolo(d.title))))
+      : allegatiDellaPagina;
+
+  const [infoPer, setInfoPer] = useState(null);
+  const [infoFile, setInfoFile] = useState(null);
+  const [infoDate, setInfoDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [infoBusy, setInfoBusy] = useState(false);
+  const [infoError, setInfoError] = useState("");
+
+  const apriInformazionePer = (nome) => {
+    setInfoPer(nome);
+    setInfoFile(null);
+    setInfoDate(new Date().toISOString().slice(0, 10));
+    setInfoError("");
+  };
+
+  const salvaInformazione = async (nome) => {
+    if (!infoFile) { setInfoError("Scegli il file del verbale firmato da " + nome + "."); return; }
+    setInfoBusy(true);
+    setInfoError("");
+    try {
+      const attachment_path = await uploadAttachment(company.id, infoFile);
+      await addDvrDoc({
+        kind: "allegato",
+        title: `${pagina.tipo} \u2014 ${nome}`,
+        doc_date: infoDate,
+        attachment_path,
+        note: null,
+      });
+      setInfoPer(null);
+      setInfoFile(null);
+    } catch (err) {
+      setInfoError("Errore durante il caricamento: " + err.message);
+    } finally {
+      setInfoBusy(false);
+    }
+  };
+
   // --- Form DVR / Allegati (condiviso) ---
   const [docTitle, setDocTitle] = useState("");
   const [docDate, setDocDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -1133,13 +1207,14 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         const t = appts
           .map((a) => latestTraining(a.id))
           .filter(Boolean)
-          .reduce((best, x) => (!best || new Date(x.expiry_date) > new Date(best.expiry_date) ? x : best), null);
-        const info = t ? expiryInfo(t.expiry_date) : null;
+          .reduce((best, x) => (!best || new Date(scadenzaEffettiva(x)) > new Date(scadenzaEffettiva(best)) ? x : best), null);
+        const scad = scadenzaEffettiva(t);
+        const info = scad ? expiryInfo(scad) : null;
         return {
           key,
           name,
           cls: !t ? "pill-alert" : info ? info.cls : "pill-warn",
-          label: !t ? "mai svolto" : info ? fmtDate(t.expiry_date) : "senza scadenza",
+          label: !t ? "mai svolto" : info ? fmtDate(scad) : "senza scadenza",
         };
       })
       .sort((x, y) => x.name.localeCompare(y.name, "it"));
@@ -1717,6 +1792,73 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         </div>
       )}
 
+      {pagina?.id === "informazione" && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="tr-head" style={{ display: "block", marginBottom: 8 }}>
+            <span className="appt-section-label"><Users size={15} /> Un verbale per ogni lavoratore</span>
+            <p className="sub" style={{ margin: "4px 0 0" }}>
+              L'informazione e' individuale: si da' a ogni lavoratore e si dimostra per ogni lavoratore.
+              Qui c'e' il personale in forza; il verbale collettivo firmato da tutti resta valido e si
+              carica nel riquadro sotto.
+            </p>
+          </div>
+          {lavoratoriInformazione.length === 0 ? (
+            <div className="empty"><p>Nessun lavoratore in anagrafica: inseriscili in Dipendenti.</p></div>
+          ) : (
+            <ul className="dish-list">
+              {lavoratoriInformazione.map((r) => (
+                <li key={r.nome} className="dish-row">
+                  <div className="dish-top">
+                    <strong>{r.nome}</strong>
+                    <span className={"pill " + (r.doc ? "pill-ok" : "pill-alert")}>
+                      {r.doc ? fmtDate(r.doc.doc_date) : "da consegnare"}
+                    </span>
+                  </div>
+                  {r.doc && <AttachmentLink path={r.doc.attachment_path} />}
+                  {infoPer === r.nome ? (
+                    <div className="nc-edit-block">
+                      <div className="row-form" style={{ margin: "0 0 8px" }}>
+                        <label className="field-label">Data della consegna
+                          <input type="date" value={infoDate} onChange={(e) => setInfoDate(e.target.value)} />
+                        </label>
+                      </div>
+                      <label className="file-drop" htmlFor={`info-file-${r.nome}`}>
+                        <Paperclip size={15} /><span>{infoFile ? infoFile.name : "Allega il verbale firmato (PDF o immagine)"}</span>
+                        <input
+                          id={`info-file-${r.nome}`} type="file" accept=".pdf,image/*" hidden
+                          onChange={(e) => {
+                            const f = e.target.files?.[0] || null;
+                            setInfoError("");
+                            if (f && f.size > MAX_FILE_BYTES) {
+                              setInfoError("File troppo grande (limite 8 MB).");
+                              setInfoFile(null);
+                              e.target.value = "";
+                              return;
+                            }
+                            setInfoFile(f);
+                          }}
+                        />
+                      </label>
+                      {infoError && <span className="file-error"><AlertTriangle size={13} /> {infoError}</span>}
+                      <div className="row-form" style={{ margin: "10px 0 0" }}>
+                        <button type="button" className="btn-primary" disabled={infoBusy} onClick={() => salvaInformazione(r.nome)}>
+                          <Plus size={14} /> {infoBusy ? "Salvataggio\u2026" : "Salva il verbale"}
+                        </button>
+                        <button type="button" className="link-btn" onClick={() => setInfoPer(null)}>Annulla</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button type="button" className="link-btn" onClick={() => apriInformazionePer(r.nome)}>
+                      <Plus size={14} /> {r.doc ? "Carica una nuova consegna" : "Carica il verbale di " + r.nome}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {subTab === "organigramma" && <Organigramma onVaiAiDipendenti={onVaiAiDipendenti} />}
 
       {(subTab === "dvr" || subTab === "allegati" || subTab === "nominedoc" || (pagina && pagina.chiave)) && (
@@ -1818,7 +1960,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
 
           {(subTab === "dvr" ? dvrLoading : dvrLoading) ? (
             <p className="sub">Caricamento…</p>
-          ) : (subTab === "dvr" ? dvrItems : allegatiDellaPagina).length === 0 ? (
+          ) : (subTab === "dvr" ? dvrItems : allegatiVisibili).length === 0 ? (
             <div className="empty"><p>{subTab === "dvr"
               ? "Nessuna versione del DVR registrata."
               : pagina
@@ -1826,7 +1968,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
                 : "Nessun altro verbale o allegato registrato."}</p></div>
           ) : (
             <ul className="dish-list">
-              {subTab !== "dvr" && allegatiDellaPagina.map((item) => (
+              {subTab !== "dvr" && allegatiVisibili.map((item) => (
                 <AllegatoDvr
                   key={item.id}
                   item={item}
@@ -1948,10 +2090,12 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
                           const st = appointmentStatus(a.id);
                           const ultimo = latestTraining(a.id);
                           const stato = st ? st.cls : "pill-alert";
+                          const scadU = scadenzaEffettiva(ultimo);
                           const quando = !ultimo ? "nessun corso registrato"
-                            : stato === "pill-alert" ? "scaduto il " + fmtDate(ultimo.expiry_date)
-                            : stato === "pill-warn" ? "in scadenza il " + fmtDate(ultimo.expiry_date)
-                            : "valido fino al " + fmtDate(ultimo.expiry_date);
+                            : !scadU ? "svolto, scadenza da indicare"
+                            : stato === "pill-alert" ? "scaduto il " + fmtDate(scadU)
+                            : stato === "pill-warn" ? "in scadenza il " + fmtDate(scadU)
+                            : "valido fino al " + fmtDate(scadU);
                           return <CorsoIcona key={a.id} role={a.role} size={14} stato={stato} title={`${a.role} — ${quando}`} />;
                         })}
                       </div>
@@ -2014,7 +2158,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
                                     info.cls === "pill-alert" ? "Formazione scaduta il " :
                                     info.cls === "pill-warn"  ? "Formazione in scadenza il " :
                                                                 "Formazione valida fino al ";
-                                  return <span className={"pill " + info.cls}>{testo}{fmtDate(ultimo.expiry_date)}</span>;
+                                  return <span className={"pill " + info.cls}>{testo}{fmtDate(scadenzaEffettiva(ultimo))}</span>;
                                 })()}
                               </div>
                               {item.note && <p className="pest-note">{item.note}</p>}
@@ -2074,13 +2218,16 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
                           ) : (
                             <ul className="tr-list">
                               {corsi.map((t) => {
-                                const tInfo = expiryInfo(t.expiry_date);
+                                const tScad = scadenzaEffettiva(t);
+                                const tInfo = tScad ? expiryInfo(tScad) : null;
                                 return (
                                   <li key={t.id} className="tr-item">
                                     <div className="tr-item-top">
                                       <span className="tr-kind">{t.course_kind}</span>
                                       {t.issue_date && <span className="doc-type-tag">del {fmtDate(t.issue_date)}</span>}
-                                      {tInfo && <span className={"pill " + tInfo.cls}>{tInfo.label}</span>}
+                                      {tInfo
+                                        ? <span className={"pill " + tInfo.cls}>{tInfo.label}</span>
+                                        : <span className="pill pill-warn">senza scadenza</span>}
                                       <button className="icon-btn" onClick={() => removeTraining(t.id)} aria-label="Elimina attestato"><Trash2 size={13} /></button>
                                     </div>
                                     {t.note && <p className="pest-note" style={{ margin: "4px 0 0" }}>{t.note}</p>}
