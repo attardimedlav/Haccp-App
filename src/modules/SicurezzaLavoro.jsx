@@ -516,7 +516,14 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
     return parti.length > 1 ? parti[parti.length - 1].trim() : "";
   };
 
+  // Il datore di lavoro resta fuori, come dal quadro della formazione e dalle
+  // visite mediche: l'informazione dell'art. 36 e' un obbligo verso i
+  // lavoratori, e lui lavoratore non e' (art. 2 c. 1 lett. a). Elencarlo qui
+  // con «da consegnare» sarebbe l'azienda che si autodenuncia per un
+  // adempimento che non le compete. Vale anche quando fa da RSPP.
+  const eDatoreInformazione = eDatoreDi(employees, appointments);
   const nomiInForza = employees
+    .filter((e) => !eDatoreInformazione(e))
     .map((e) => `${e.first_name || ""} ${e.last_name || ""}`.trim())
     .filter(Boolean);
   const chiaviInForza = new Set(nomiInForza.map(nomeNormalizzato));
