@@ -310,6 +310,17 @@ export function addYears(dateStr, years) {
   return d.toISOString().slice(0, 10);
 }
 
+// La scadenza che conta davvero. Un attestato spesso non la scrive, e allora
+// si ricava dalla data del corso piu' gli anni di validita'. Prima si guardava
+// il solo campo expiry_date: un aggiornamento caricato senza scadenza non
+// contava niente, e la persona continuava a risultare scoperta.
+export function scadenzaEffettiva(t) {
+  if (!t) return "";
+  if (t.expiry_date) return t.expiry_date;
+  if (t.issue_date && t.validity_years) return addYears(t.issue_date, t.validity_years);
+  return "";
+}
+
 export function expiryInfo(expiryDate) {
   if (!expiryDate) return null;
   const end = new Date(expiryDate);
@@ -526,16 +537,21 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
       .sort((a, b) => new Date(b.issue_date || 0) - new Date(a.issue_date || 0));
 
   const latestTraining = (appointmentId) => {
-    const list = trainingsFor(appointmentId).filter((t) => t.expiry_date);
-    if (list.length === 0) return null;
+    const tutti = trainingsFor(appointmentId);
+    if (tutti.length === 0) return null;
+    const conScadenza = tutti.filter((t) => scadenzaEffettiva(t));
+    // Nessun corso porta una scadenza: vale comunque il piu' recente, cosi'
+    // l'incarico smette di risultare «mai svolto» e si legge «senza scadenza»,
+    // che e' la cosa da andare a correggere.
+    if (conScadenza.length === 0) return tutti[0];
     // fra i corsi con scadenza vale quello che scade più tardi
-    return list.reduce((best, t) =>
-      !best || new Date(t.expiry_date) > new Date(best.expiry_date) ? t : best, null);
+    return conScadenza.reduce((best, t) =>
+      !best || new Date(scadenzaEffettiva(t)) > new Date(scadenzaEffettiva(best)) ? t : best, null);
   };
 
   const appointmentStatus = (appointmentId) => {
     const t = latestTraining(appointmentId);
-    return t ? expiryInfo(t.expiry_date) : null;
+    return t ? expiryInfo(scadenzaEffettiva(t)) : null;
   };
 
   // --- Form Nomine e Attestati ---
@@ -831,9 +847,17 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
   const [trBusy, setTrBusy] = useState(false);
 
   const openTrainingFor = (appointmentId) => {
+    const incarico = appointments.find((x) => x.id === appointmentId);
+    // Il secondo corso di un incarico e' quasi sempre l'aggiornamento, e gli
+    // anni di validita' si propongono come nel modulo della nomina: senza, chi
+    // scrive la sola data del corso salva un attestato senza scadenza, che non
+    // rinnova niente. Restano tutti e due modificabili.
+    const giaFatti = trainingsFor(appointmentId).length;
     setTrainingFor(appointmentId);
-    setTrKind(COURSE_KIND_OPTIONS[0]);
-    setTrIssueDate(""); setTrValidityYears(""); setTrExpiryDate("");
+    setTrKind(giaFatti > 0 ? "Aggiornamento" : COURSE_KIND_OPTIONS[0]);
+    setTrIssueDate("");
+    setTrValidityYears(incarico ? String(anniProposti(incarico.role)) : "");
+    setTrExpiryDate("");
     setTrFile(null); setTrNote(""); setTrError("");
   };
 
@@ -1063,12 +1087,13 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
       .filter((a) => wanted.has(a.role))
       .map((a) => {
         const t = latestTraining(a.id);
-        const info = t ? expiryInfo(t.expiry_date) : null;
+        const scad = scadenzaEffettiva(t);
+        const info = scad ? expiryInfo(scad) : null;
         return {
           key: a.id,
           name: (a.person_name || "").trim(),
           cls: !t ? "pill-alert" : info ? info.cls : "pill-warn",
-          label: !t ? "mai svolto" : info ? fmtDate(t.expiry_date) : "senza scadenza",
+          label: !t ? "mai svolto" : info ? fmtDate(scad) : "senza scadenza",
         };
       })
       .sort((x, y) => x.name.localeCompare(y.name, "it"));
