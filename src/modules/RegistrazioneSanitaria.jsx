@@ -9,6 +9,21 @@ import { supabase } from "../supabaseClient";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const FUNZIONE_LETTURA = "clever-responder";
 
+// La registrazione sanitaria non e' un documento solo: e' una storia, e nella
+// storia ogni passo resta. Prima la SCIA al Comune, poi la registrazione
+// dell'ASL, poi la SCIA di variazione quando l'attivita' cambia, poi la
+// registrazione nuova. Chi controlla vuole vedere la catena intera, non solo
+// l'ultimo foglio: e' la catena che dimostra che ogni variazione e' stata
+// comunicata.
+const TIPI_DOCUMENTO = [
+  "SCIA presentata al Comune / SUAP",
+  "Registrazione sanitaria (ASL)",
+  "SCIA di variazione",
+  "Aggiornamento della registrazione sanitaria",
+  "Cessazione",
+  "Altro documento",
+];
+
 // Stessa conversione usata per bolle ed etichette: i PDF passano interi, le
 // foto si rimpiccioliscono a 2000 px prima di partire.
 function fileInBase64(file) {
@@ -46,13 +61,17 @@ export default function RegistrazioneSanitaria() {
   const [asl, setAsl] = useState("");
   const [notificationNumber, setNotificationNumber] = useState("");
   const [notificationDate, setNotificationDate] = useState("");
+  const [docKind, setDocKind] = useState(TIPI_DOCUMENTO[1]);
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [leggendo, setLeggendo] = useState(false);
   const [letto, setLetto] = useState(false);
-  // Quando la registrazione c'è già, i campi restano chiusi: si aprono solo
-  // per sostituirla o per aggiungerne una seconda unità produttiva.
+  // Quando la registrazione c'è già, i campi restano chiusi: si aprono per
+  // aggiungere il passo successivo della storia — una variazione, una nuova
+  // registrazione — oppure una seconda unità produttiva. Niente si sostituisce:
+  // il documento precedente resta, perché è quello che dimostra da quando
+  // l'attività era registrata in quel modo.
   const [formAperto, setFormAperto] = useState(false);
 
   // Il documento della registrazione contiene già tutto quello che serve:
@@ -69,7 +88,7 @@ export default function RegistrazioneSanitaria() {
     try {
       const { data: b64, media_type } = await fileInBase64(f);
       const { data, error: err } = await supabase.functions.invoke(FUNZIONE_LETTURA, {
-        body: { file_base64: b64, media_type, tipo: "registrazione", company_id: company?.id },
+        body: { file_base64: b64, media_type, tipo: "registrazione" },
       });
       if (err) throw new Error(err.message || "Lettura non riuscita");
       if (data?.errore) throw new Error(data.errore);
@@ -100,9 +119,10 @@ export default function RegistrazioneSanitaria() {
         business_name: businessName, vat, address, asl,
         notification_number: notificationNumber,
         notification_date: notificationDate || null,
+        doc_kind: docKind,
         attachment_path,
       });
-      setBusinessName(""); setVat(""); setAddress(""); setAsl(""); setNotificationNumber(""); setNotificationDate(""); setFile(null); setLetto(false);
+      setBusinessName(""); setVat(""); setAddress(""); setAsl(""); setNotificationNumber(""); setNotificationDate(""); setFile(null); setLetto(false); setDocKind(TIPI_DOCUMENTO[1]); setFormAperto(false);
       const input = document.getElementById("registrazione-file-input");
       if (input) input.value = "";
     } catch (err) {
@@ -127,13 +147,24 @@ export default function RegistrazioneSanitaria() {
         <div className="empty"><p>Nessuna registrazione sanitaria presente.</p></div>
       ) : (
         <ul className="dish-list">
-          {items.map((item) => (
+          {/* Dal piu' recente: in cima c'e' quello che vale oggi, sotto la
+              storia nell'ordine in cui e' andata, dal recente all'inizio. */}
+          {[...items]
+            .sort((a, b) =>
+              new Date(b.notification_date || b.created_at || 0) -
+              new Date(a.notification_date || a.created_at || 0))
+            .map((item, i) => (
             <li key={item.id} className="dish-row">
               <div className="dish-top">
-                <div><strong>{item.business_name}</strong>{item.vat && <span className="lot-tag">P.IVA {item.vat}</span>}</div>
+                <div>
+                  <strong>{item.business_name}</strong>
+                  {item.vat && <span className="lot-tag">P.IVA {item.vat}</span>}
+                  <span className="lot-tag">{i === 0 ? "in vigore" : "storico"}</span>
+                </div>
                 <button className="icon-btn" onClick={() => remove(item.id)} aria-label="Elimina"><Trash2 size={14} /></button>
               </div>
               <div className="traccia-meta">
+                {item.doc_kind && <span className="doc-type-tag">{item.doc_kind}</span>}
                 {item.asl && <span className="doc-type-tag">{item.asl}</span>}
                 <span className="doc-type-tag">Notifica {item.notification_number}</span>
                 {item.notification_date && <span className="doc-type-tag">{new Date(item.notification_date).toLocaleDateString("it-IT")}</span>}
@@ -147,11 +178,11 @@ export default function RegistrazioneSanitaria() {
 
       {items.length > 0 && !formAperto ? (
         <button type="button" className="link-btn" onClick={() => setFormAperto(true)}>
-          <Plus size={13} /> Aggiungi o sostituisci la registrazione
+          <Plus size={13} /> Aggiungi un documento alla storia
         </button>
       ) : (
       <>
-      {items.length > 0 && <h3 className="section-title">Aggiungi o sostituisci la registrazione</h3>}
+      {items.length > 0 && <h3 className="section-title">Aggiungi un documento alla storia</h3>}
       <form onSubmit={submit} className="traccia-form">
         <label className="file-drop" htmlFor="registrazione-file-input">
           <Paperclip size={15} />
@@ -159,6 +190,11 @@ export default function RegistrazioneSanitaria() {
           <input id="registrazione-file-input" type="file" accept=".pdf,image/*" onChange={onFileChange} hidden />
         </label>
         {letto && <p className="range-hint"><ShieldCheck size={13} /> Dati letti dal documento: controllali e correggi quello che serve.</p>}
+        <label className="field-label">Tipo di documento
+          <select value={docKind} onChange={(e) => setDocKind(e.target.value)}>
+            {TIPI_DOCUMENTO.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
         <div className="row-form">
           <input type="text" placeholder="Ragione sociale" required value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="note-input" />
           <input type="text" placeholder="Partita IVA" value={vat} onChange={(e) => setVat(e.target.value)} />
