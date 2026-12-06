@@ -82,11 +82,18 @@ function famigliaCorso(titolo) {
   if (/aliment/.test(t)) return "Alimentaristi (HACCP)";
   if (/personale qualificato della ristorazione/.test(t)) return "Alimentaristi (HACCP)";
   if (/addett[oi]\b[^.]*livello di rischio/.test(t)) return "Alimentaristi (HACCP)";
-  if (/primo soccorso/.test(t)) return "Primo soccorso";
-  if (/antincendi|incendi/.test(t)) return "Antincendio";
+  if (/primo soccorso|d\.?m\.? ?388/.test(t)) return "Primo soccorso";
+  if (/antincendi|incendi|lotta antincendio|gestione delle emergenze/.test(t)) return "Antincendio";
   if (/\brls\b|rappresentante dei lavoratori/.test(t)) return "RLS";
   if (/preposto/.test(t)) return "Preposto";
-  if (/rspp/.test(t)) return "RSPP";
+  // Anche qui la sigla spesso non c'e': vale la forma per esteso.
+  if (/rspp|responsabile del servizio di prevenzione|assunzione diretta del servizio di prevenzione/.test(t)) return "RSPP";
+  // La formazione dell'art. 37 cambia nome a ogni ente: generale, specifica,
+  // o il richiamo all'accordo. Sotto un nome solo le due parti stanno nella
+  // stessa scheda e l'aggiornamento si accoda invece di aprirne un'altra.
+  if (/formazione general|formazione specific|parte general|parte specific|accordo stato[\s-]?region|art\.? ?37/.test(t)) {
+    return "Formazione lavoratori";
+  }
   if (/\bhaccp\b/.test(t)) return "HACCP";
   return pulisci(titolo).replace(/\s*[—-]\s*aggiornamento\s*$/i, "") || "Altro corso";
 }

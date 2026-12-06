@@ -59,8 +59,14 @@ export function incaricoDalCorso(titolo) {
   // "DL_RSPP" è come gli enti scrivono il corso del datore di lavoro che fa
   // da RSPP: senza questo finiva fra gli RSPP esterni. Vale anche il richiamo
   // all'art. 34, che è la norma di quel corso.
-  if (/rspp/.test(t)) {
-    return /datore|\bdl[\s_-]?rspp\b|art\.?\s*34/.test(t) ? "RSPP Datore di Lavoro" : "RSPP Esterno";
+  // Molti attestati la sigla non la scrivono mai: "assunzione diretta del
+  // Servizio di Prevenzione e Protezione" e' il modo in cui gli enti
+  // descrivono il corso del datore di lavoro che fa da RSPP. Senza queste
+  // due forme per esteso l'attestato finiva in "Altro", e l'incarico non
+  // compariva piu' nella pagina dell'RSPP: "carico l'aggiornamento e non
+  // lo riconosce".
+  if (/rspp|responsabile del servizio di prevenzione|assunzione diretta del servizio di prevenzione/.test(t)) {
+    return /datore|assunzione diretta|\bdl[\s_-]?rspp\b|art\.?\s*34/.test(t) ? "RSPP Datore di Lavoro" : "RSPP Esterno";
   }
   if (/\brls\b|rappresentante dei lavoratori/.test(t)) return "RLS";
   if (/preposto/.test(t)) return "Preposto";
@@ -839,6 +845,41 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
     setApptBusy(true);
     setApptError("");
     try {
+      // Questa persona ha gia' questo incarico? Allora l'attestato che si sta
+      // registrando e' un corso in piu' della stessa storia, non un incarico
+      // nuovo: si accoda. Senza questo controllo ogni tentativo creava una
+      // nomina doppia — su OMEI ne erano rimaste cinque identiche, una per
+      // ogni volta che il modulo era stato ripresentato.
+      const esistente = appointments.find(
+        (a) => a.role === role && nomeNormalizzato(a.person_name) === nomeNormalizzato(personName)
+      );
+      if (esistente) {
+        if (!issueDate && !expiryDate && !apptAttestatoFile) {
+          setApptError(`${personName} ha gia' l'incarico «${role}». Per rinnovarlo allega l'attestato o scrivi la data del corso.`);
+          return;
+        }
+        let path = null;
+        if (apptAttestatoFile) path = await uploadAttachment(company.id, apptAttestatoFile);
+        const giaFatti = trainingsFor(esistente.id).length;
+        const salvato = await addTraining({
+          appointment_id: esistente.id,
+          course_kind: giaFatti > 0 ? "Aggiornamento" : "Corso base",
+          issue_date: issueDate || null,
+          validity_years: validityYears === "" ? null : Number(validityYears),
+          expiry_date: expiryDate || null,
+          attachment_path: path,
+          note: apptNote || null,
+        });
+        if (!salvato) {
+          setApptError("L'attestato non e' stato registrato. I dati sono rimasti qui: riprova.");
+          return;
+        }
+        setPersonName(""); setNominaIssueDate(""); setIssueDate(""); setValidityYears(""); setExpiryDate("");
+        setApptNominaFile(null); setApptAttestatoFile(null); setApptNote("");
+        setAddingFor(null);
+        return;
+      }
+
       let nomina_attachment_path = null;
       let attestato_attachment_path = null;
       if (apptNominaFile) {
@@ -1285,7 +1326,15 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
 
       <label className="field-label">Incarico
         <select value={role} onChange={(e) => setRole(e.target.value)}>
-          {(pagina?.ruoli || ROLE_OPTIONS.filter((r) => r !== MEDICO_ROLE)).map((r) => <option key={r} value={r}>{r}</option>)}
+          {/* L'incarico letto dall'attestato entra sempre fra le voci, anche
+              quando non appartiene a questa pagina. Senza, la tendina
+              mostrava la prima voce e il valore salvato era un altro:
+              si vedeva "RSPP Datore di Lavoro" e si registrava "Altro". */}
+          {(() => {
+            const base = pagina?.ruoli || ROLE_OPTIONS.filter((r) => r !== MEDICO_ROLE);
+            const opzioni = base.includes(role) ? base : [...base, role];
+            return opzioni.map((r) => <option key={r} value={r}>{r}</option>);
+          })()}
         </select>
       </label>
 
