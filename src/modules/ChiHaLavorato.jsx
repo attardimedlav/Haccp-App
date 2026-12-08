@@ -15,29 +15,9 @@ import { useAuth } from "../AuthContext";
 // non c'e' ancora, e una scheda che si blocca su di lui e' una scheda che non
 // viene compilata.
 //
-// L'ultimo nome scelto resta nel browser, non nel database: e' una comodita'
-// di quel telefono, non un dato dell'azienda. Se il browser lo rifiuta
-// (finestra anonima, memoria piena) non succede niente: si riparte dal campo
-// vuoto, che e' esattamente come funzionava prima.
-
-const MEMORIA = "cardine-chi-ha-lavorato";
-
-export function ultimoOperatore() {
-  try {
-    return localStorage.getItem(MEMORIA) || "";
-  } catch {
-    return "";
-  }
-}
-
-export function ricordaOperatore(nome) {
-  try {
-    const pulito = (nome || "").trim();
-    if (pulito) localStorage.setItem(MEMORIA, pulito);
-  } catch {
-    /* il browser non vuole: pazienza, non e' un dato che si perde */
-  }
-}
+// Il campo parte sempre dal **responsabile HACCP**: e' chi risponde
+// dell'autocontrollo, ed e' l'ipotesi giusta quando nessuno dice il
+// contrario. Gli altri si aggiungono toccando il loro nome.
 
 export default function ChiHaLavorato({
   value,
@@ -59,11 +39,6 @@ export default function ChiHaLavorato({
 
   const scelto = (value || "").trim().toLowerCase();
 
-  const scegli = (nome) => {
-    onChange(nome);
-    ricordaOperatore(nome);
-  };
-
   return (
     <label className="field-label" style={style}>
       {etichetta}
@@ -74,7 +49,7 @@ export default function ChiHaLavorato({
               key={n}
               type="button"
               className={"chi-nome" + (n.toLowerCase() === scelto ? " attivo" : "")}
-              onClick={() => scegli(n)}
+              onClick={() => onChange(n)}
             >
               {n}
             </button>
@@ -88,7 +63,6 @@ export default function ChiHaLavorato({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onBlur={(e) => ricordaOperatore(e.target.value)}
       />
     </label>
   );

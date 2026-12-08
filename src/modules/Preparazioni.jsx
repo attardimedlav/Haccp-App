@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Plus, Trash2, Check, Printer, Info, AlertTriangle, Search, ChevronDown, ChevronRight, BookOpen, Pencil, X, Tag, Eye, ScanEye } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
-import ChiHaLavorato, { ultimoOperatore } from "./ChiHaLavorato";
+import ChiHaLavorato from "./ChiHaLavorato";
 import { supabase } from "../supabaseClient";
 import { stampaHtml, anteprimaHtml, stampaEtichetta as stampaCartellino, anteprimaEtichetta as anteprimaCartellino, formatoEtichetta, formatoEtichettaVendita } from "../utils/etichetta";
 
@@ -461,7 +461,14 @@ export default function Preparazioni() {
   const [semilavorati, setSemilavorati] = useState([]);
   const [quantitaKg, setQuantitaKg] = useState("");
   const [pezzi, setPezzi] = useState("");
-  const [operatore, setOperatore] = useState(() => ultimoOperatore());
+  const [operatore, setOperatore] = useState(() => (company?.haccp_manager || "").trim());
+
+  // Se l'azienda arriva dopo il primo disegno della pagina, il campo sarebbe
+  // rimasto vuoto per sempre. Riempie solo se nessuno ha ancora scritto.
+  React.useEffect(() => {
+    const resp = (company?.haccp_manager || "").trim();
+    if (resp) setOperatore((prec) => (prec ? prec : resp));
+  }, [company?.haccp_manager]);
   // La ricetta da cui si parte: riempie il modulo e restringe l'elenco dei
   // lotti alle sue materie prime. Resta registrata sulla preparazione, cosi'
   // dopo si sa quante volte una ricetta e' stata lavorata.

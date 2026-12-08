@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, Trash2, Info } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
+import ChiHaLavorato from "./ChiHaLavorato";
 
 // Macchina del ghiaccio: registro di pulizia e sanificazione.
 // Si accende da Configurazione (has_ice_machine), solo dal consulente, che
@@ -44,7 +45,14 @@ export default function MacchinaGhiaccio() {
   const [data, setData] = useState(oggi());
   const [tipo, setTipo] = useState(TIPI[0]);
   const [sanificante, setSanificante] = useState("");
-  const [operatore, setOperatore] = useState("");
+  const [operatore, setOperatore] = useState(() => (company?.haccp_manager || "").trim());
+
+  // Se l'azienda arriva dopo il primo disegno della pagina, il campo sarebbe
+  // rimasto vuoto per sempre. Riempie solo se nessuno ha ancora scritto.
+  React.useEffect(() => {
+    const resp = (company?.haccp_manager || "").trim();
+    if (resp) setOperatore((prec) => (prec ? prec : resp));
+  }, [company?.haccp_manager]);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -96,10 +104,14 @@ export default function MacchinaGhiaccio() {
           )}
         </div>
         <div className="row-form" style={{ margin: 0 }}>
-          <input type="text" placeholder="Operatore" required value={operatore} onChange={(e) => setOperatore(e.target.value)} className="note-input" />
-          {company?.haccp_manager && (
-            <button type="button" className="link-btn" onClick={() => setOperatore(company.haccp_manager)}>Usa responsabile HACCP</button>
-          )}
+          <ChiHaLavorato
+            etichetta="Operatore"
+            value={operatore}
+            onChange={setOperatore}
+            style={{ flex: "1 1 240px" }}
+          />
+        </div>
+        <div className="row-form" style={{ margin: 0 }}>
           <input type="text" placeholder="Note (facoltative)" value={note} onChange={(e) => setNote(e.target.value)} className="note-input" />
         </div>
         <button type="submit" className="btn-primary" disabled={busy} style={{ alignSelf: "flex-start" }}>

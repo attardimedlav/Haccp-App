@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, Trash2, AlertTriangle, Paperclip, FileText, Download, Map, Target, Check, X, Info, Pencil, Printer } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
+import ChiHaLavorato from "./ChiHaLavorato";
 import { supabase } from "../supabaseClient";
 import { uploadAttachment, getAttachmentUrl } from "../hooks/useAttachment";
 import { stampaRegistroInfestanti, meseCorrente } from "../utils/registriStampa";
@@ -596,13 +597,17 @@ export default function Infestanti() {
               {giroAperto && (
                 <div className="nc-edit-block" style={{ marginBottom: 16 }}>
                   <div className="row-form" style={{ margin: "0 0 8px" }}>
+                    <ChiHaLavorato
+                      etichetta="Eseguito da"
+                      value={operatore}
+                      onChange={setOperatore}
+                      style={{ flex: "1 1 240px" }}
+                    />
+                  </div>
+                  <div className="row-form" style={{ margin: "0 0 8px" }}>
                     <label className="field-label">Data
                       <input type="date" value={dataGiro} onChange={function (e) { setDataGiro(e.target.value); }} />
                     </label>
-                    <input
-                      type="text" className="note-input" placeholder="Eseguito da"
-                      value={operatore} onChange={function (e) { setOperatore(e.target.value); }}
-                    />
                     <input
                       type="text" className="note-input" placeholder="Ditta esterna (se incaricata)"
                       value={ditta} onChange={function (e) { setDitta(e.target.value); }}

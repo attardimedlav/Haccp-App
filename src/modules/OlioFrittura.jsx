@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, Trash2, AlertTriangle, Paperclip, FileText, Download, Flame } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
+import ChiHaLavorato from "./ChiHaLavorato";
 import { uploadAttachment, getAttachmentUrl } from "../hooks/useAttachment";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -44,7 +45,14 @@ export default function OlioFrittura() {
   const [liters, setLiters] = useState("");
   const [polar, setPolar] = useState("");
   const [oilType, setOilType] = useState("");
-  const [operator, setOperator] = useState("");
+  const [operator, setOperator] = useState(() => (company?.haccp_manager || "").trim());
+
+  // Se l'azienda arriva dopo il primo disegno della pagina, il campo sarebbe
+  // rimasto vuoto per sempre. Riempie solo se nessuno ha ancora scritto.
+  React.useEffect(() => {
+    const resp = (company?.haccp_manager || "").trim();
+    if (resp) setOperator((prec) => (prec ? prec : resp));
+  }, [company?.haccp_manager]);
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState(null);
   const [error, setError] = useState("");
@@ -131,7 +139,14 @@ export default function OlioFrittura() {
           </p>
         )}
         <div className="row-form">
-          <input type="text" placeholder="Operatore" value={operator} onChange={(e) => setOperator(e.target.value)} className="note-input" />
+          <ChiHaLavorato
+            etichetta="Operatore"
+            value={operator}
+            onChange={setOperator}
+            style={{ flex: "1 1 240px" }}
+          />
+        </div>
+        <div className="row-form">
           <input type="text" placeholder="Nota (opzionale)" value={notes} onChange={(e) => setNotes(e.target.value)} className="note-input" />
         </div>
         <label className="file-drop" htmlFor="olio-file-input">

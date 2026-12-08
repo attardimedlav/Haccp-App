@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Trash2, AlertTriangle, CheckCircle2, Pencil, Check, X, Refrigerator, Info, PowerOff, CalendarOff, Printer } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
+import ChiHaLavorato from "./ChiHaLavorato";
 import { supabase } from "../supabaseClient";
 import { EQUIPMENT_TYPES_STORICI } from "./Attrezzature";
 import BarraAttivitaChiusa, { StoricoPeriodi } from "./BarraAttivitaChiusa";
@@ -43,7 +44,7 @@ export default function Temperature() {
   // Chi compila le schede è di norma il responsabile HACCP: il campo si apre
   // già scritto col suo nome e resta modificabile se a controllare è un altro.
   const responsabile = (company?.haccp_manager || "").trim();
-  const [operator, setOperator] = useState("");
+  const [operator, setOperator] = useState(responsabile);
 
   // Valori digitati riga per riga, prima di registrare.
   const [gradi, setGradi] = useState({});
@@ -273,13 +274,12 @@ export default function Temperature() {
       />
 
       <div className="row-form" style={{ marginTop: 0, marginBottom: 12 }}>
-        <label className="field-label" style={{ flex: "1 1 260px" }}>
-          Chi esegue il controllo
-          <input
-            type="text" className="full-input" value={operator}
-            onChange={(e) => setOperator(e.target.value)} placeholder="Nome di chi compila"
-          />
-        </label>
+        <ChiHaLavorato
+          etichetta="Chi esegue il controllo"
+          value={operator}
+          onChange={setOperator}
+          style={{ flex: "1 1 260px" }}
+        />
       </div>
 
       {errore && <span className="file-error"><AlertTriangle size={13} /> {errore}</span>}

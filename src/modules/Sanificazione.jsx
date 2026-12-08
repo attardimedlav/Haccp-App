@@ -6,7 +6,7 @@ import { statoRiga, etichettaFrequenza, fmtData, SOGLIA_AVVISO_GIORNI } from "..
 import BarraAttivitaChiusa, { StoricoPeriodi } from "./BarraAttivitaChiusa";
 import { stampaRegistroSanificazione, meseCorrente } from "../utils/registriStampa";
 import { chiusuraOggi } from "../utils/chiusure";
-import ChiHaLavorato, { ultimoOperatore } from "./ChiHaLavorato";
+import ChiHaLavorato from "./ChiHaLavorato";
 
 export const SAN_AREAS = ["Cucina", "Sala", "Bagni", "Magazzino", "Attrezzature", "Frigoriferi"];
 
@@ -50,10 +50,7 @@ export default function Sanificazione() {
     useTable("company_closures", companyId);
 
   const responsabile = (company?.haccp_manager || "").trim();
-  // Si riparte da chi ha registrato l'ultima volta su questo telefono: in
-  // cucina a pulire e' quasi sempre la stessa persona, e riscrivere il nome
-  // ogni sera e' il genere di attrito che fa smettere di compilare.
-  const [operator, setOperator] = useState(() => ultimoOperatore() || responsabile);
+  const [operator, setOperator] = useState(responsabile);
   const [prodotti, setProdotti] = useState({});
   const [busy, setBusy] = useState("");
   const [errore, setErrore] = useState("");
