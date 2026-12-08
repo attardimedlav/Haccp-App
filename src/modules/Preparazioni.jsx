@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Plus, Trash2, Check, Printer, Info, AlertTriangle, Search, ChevronDown, ChevronRight, BookOpen, Pencil, X, Tag, Eye, ScanEye } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
+import ChiHaLavorato, { ultimoOperatore } from "./ChiHaLavorato";
 import { supabase } from "../supabaseClient";
 import { stampaHtml, anteprimaHtml, stampaEtichetta as stampaCartellino, anteprimaEtichetta as anteprimaCartellino, formatoEtichetta, formatoEtichettaVendita } from "../utils/etichetta";
 
@@ -460,7 +461,7 @@ export default function Preparazioni() {
   const [semilavorati, setSemilavorati] = useState([]);
   const [quantitaKg, setQuantitaKg] = useState("");
   const [pezzi, setPezzi] = useState("");
-  const [operatore, setOperatore] = useState("");
+  const [operatore, setOperatore] = useState(() => ultimoOperatore());
   // La ricetta da cui si parte: riempie il modulo e restringe l'elenco dei
   // lotti alle sue materie prime. Resta registrata sulla preparazione, cosi'
   // dopo si sa quante volte una ricetta e' stata lavorata.
@@ -750,13 +751,13 @@ export default function Preparazioni() {
               <input style={{ ...cella, width: 120 }} inputMode="numeric" placeholder="es. 60"
                 value={pezzi} onChange={(e) => setPezzi(e.target.value)} />
             </label>
-            <label className="field-label">Operatore
-              <input style={{ ...cella, width: 200 }} list="operatori-usati" placeholder="Chi ha lavorato"
-                value={operatore} onChange={(e) => setOperatore(e.target.value)} />
-            </label>
-            <datalist id="operatori-usati">
-              {[...new Set(preparazioni.map((p) => p.operator_name).filter(Boolean))].map((n) => <option key={n} value={n} />)}
-            </datalist>
+            <ChiHaLavorato
+              etichetta="Operatore"
+              value={operatore}
+              onChange={setOperatore}
+              altriNomi={[...new Set(preparazioni.map((p) => p.operator_name).filter(Boolean))]}
+              stileCampo={{ ...cella, width: 200 }}
+            />
           </div>
 
           <label className="field-label">Ingredienti (in ordine di peso, come vanno in etichetta)
