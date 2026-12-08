@@ -34,7 +34,51 @@ function isTempInRange(item, units) {
   return !(item.value < u.min_temp || item.value > u.max_temp);
 }
 
-export default function Dashboard({ goTo, openWorkSafety }) {
+// Griglia della home: le stesse voci del menu, in riquadri grandi, con sopra
+// quante cose restano da fare.
+//
+// Le voci arrivano da `gruppiHome`, cioe' dalla lista gia' filtrata dagli
+// interruttori dell'azienda che disegna la barra laterale: una lista sola,
+// due modi di mostrarla. I numeri arrivano dagli stessi avvisi elencati qui
+// sotto, raggruppati per scheda. Non c'e' una seconda regola che decide cosa
+// manca: se un giorno il riquadro e l'elenco dicessero cose diverse sarebbe
+// perche' uno dei due mente, e qui non possono.
+//
+// Un riquadro senza numero resta pulito: il colore lo mette solo cio' che
+// chiede davvero di essere fatto.
+function GrigliaHome({ gruppi, conteggi, onApri }) {
+  const conVoci = (gruppi || []).filter((g) => g.voci.length > 0);
+  if (conVoci.length === 0) return null;
+  return (
+    <div className="home-griglia">
+      {conVoci.map((g) => (
+        <div key={g.titolo} className="home-blocco">
+          <span className="home-blocco-titolo">{g.titolo}</span>
+          <div className="home-riquadri">
+            {g.voci.map((t) => {
+              const n = conteggi[t.id] || 0;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={"home-riquadro" + (n > 0 ? " da-fare" : "")}
+                  onClick={() => onApri(t.id)}
+                  title={n > 0 ? n + (n === 1 ? " cosa da fare" : " cose da fare") : undefined}
+                >
+                  {n > 0 && <span className="home-badge">{n}</span>}
+                  <t.icon size={26} strokeWidth={1.5} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   const { company } = useAuth();
   // Di default il modulo HACCP è attivo: lo consideriamo spento solo se è
   // stato esplicitamente disattivato in Configurazione (valore false).
@@ -639,6 +683,15 @@ export default function Dashboard({ goTo, openWorkSafety }) {
     ? haccpIssues.filter((it) => !OPERATIVO.test(it.key))
     : haccpIssues;
 
+  // Quante cose restano da fare, scheda per scheda. Stessa fonte dell'elenco
+  // qui sotto: ogni avviso sa gia' a quale scheda appartiene (`tab`), percio'
+  // basta contarli. Un avviso che non appartiene a nessuna scheda della
+  // griglia semplicemente non si vede, e resta nell'elenco.
+  const conteggiPerScheda = {};
+  [...lateChecks, ...haccpIssuesVisibili].forEach((a) => {
+    if (a.tab) conteggiPerScheda[a.tab] = (conteggiPerScheda[a.tab] || 0) + 1;
+  });
+
   const safetyAlertCount =
     safetyIssues.length + (senzaVisita.length > 0 ? 1 : 0) + (senzaFormazione.length > 0 ? 1 : 0);
 
@@ -673,6 +726,8 @@ export default function Dashboard({ goTo, openWorkSafety }) {
           </button>
         </div>
       )}
+
+      <GrigliaHome gruppi={gruppiHome} conteggi={conteggiPerScheda} onApri={goTo} />
 
       {(lateChecks.length > 0 || safetyAlertCount > 0 || haccpIssuesVisibili.length > 0) && (
         <div className="compliance-banner">
