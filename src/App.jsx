@@ -141,6 +141,43 @@ const HACCP_TAB_IDS = new Set([...MAIN_TABS, ...STATIC_TABS].map((t) => t.id));
 
 const SETTINGS_TAB = { id: "config", label: "Configurazione", icon: Settings };
 
+// Griglia della home: le stesse voci del menu, in riquadri grandi.
+//
+// Nasce da `gruppiMenu`, cioe' dalla lista gia' filtrata dagli interruttori
+// dell'azienda che disegna la barra laterale. Scritta a parte, prima o poi
+// avrebbe detto una cosa diversa dal menu: acceso il ghiaccio a un cliente,
+// il riquadro sarebbe mancato. Una lista sola, due modi di mostrarla.
+//
+// Non sostituisce il menu: in griglia stanno le registrazioni che si fanno
+// in cucina, mentre anagrafica, documenti e sicurezza sul lavoro restano
+// nella barra, che e' dove il consulente lavora dal computer.
+function GrigliaHome({ gruppi, onApri }) {
+  const conVoci = gruppi.filter((g) => g.voci.length > 0);
+  if (conVoci.length === 0) return null;
+  return (
+    <div className="home-griglia">
+      {conVoci.map((g) => (
+        <div key={g.titolo} className="home-blocco">
+          <span className="home-blocco-titolo">{g.titolo}</span>
+          <div className="home-riquadri">
+            {g.voci.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className="home-riquadro"
+                onClick={() => onApri(t.id)}
+              >
+                <t.icon size={26} strokeWidth={1.5} />
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const RSPP_ROLES = ["RSPP Datore di Lavoro", "RSPP Esterno"];
 
 // Riga in cima a ogni scheda con il responsabile della materia a cui la
@@ -460,6 +497,12 @@ function Shell() {
             sectionLabel={(TABS.find((t) => t.id === tab) || SETTINGS_TAB).label}
             responsabileLabel={tab === "sicurezzalavoro" ? "RSPP" : "Responsabile HACCP"}
             responsabileName={tab === "sicurezzalavoro" ? rsppNames : haccpManager}
+          />
+        )}
+        {tab === "dashboard" && showHaccp && (
+          <GrigliaHome
+            gruppi={gruppiMenu.filter((g) => g.titolo !== "Anagrafica e documenti")}
+            onApri={setTab}
           />
         )}
         {tab === "dashboard" && <Dashboard goTo={setTab} openWorkSafety={openWorkSafety} />}

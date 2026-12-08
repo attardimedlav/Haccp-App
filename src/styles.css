@@ -747,3 +747,19 @@ nav { display: flex; flex-direction: column; gap: 2px; }
   .quadro-riga .pill { font-size: 12px; padding: 3px 9px; }
   .quadro-legenda { font-size: 12.5px; }
 }
+
+/* Griglia della home: i registri in riquadri grandi invece che solo nel menu.
+   Il menu laterale e' un disegno da scrivania: sul telefono diventa per forza
+   l'hamburger, cioe' una lista di scritte piccole. I riquadri invece scendono
+   da soli a due colonne e restano grossi abbastanza da prenderli col pollice. */
+.home-griglia { display: flex; flex-direction: column; gap: 20px; margin: 4px 0 26px; }
+.home-blocco { display: flex; flex-direction: column; gap: 8px; }
+.home-blocco-titolo { font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: #6E7C73; }
+.home-riquadri { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.home-riquadro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 94px; padding: 12px 8px; border-radius: 12px; border: 1px solid #E1E5DF; background: #F9FAF8; color: #1B2A22; font: inherit; font-size: 12.5px; line-height: 1.25; text-align: center; cursor: pointer; }
+.home-riquadro svg { color: #2F6F4E; }
+.home-riquadro:hover { border-color: #2F6F4E; background: #fff; }
+.home-riquadro:active { background: #F1F4F0; }
+@media (max-width: 480px) { .home-riquadri { grid-template-columns: repeat(2, 1fr); } }
+/* Sul PDF della Panoramica i riquadri non servono: e' un menu, non un dato. */
+@media print { .home-griglia { display: none; } }
