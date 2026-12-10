@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Plus, Trash2, Check, Printer, Info, AlertTriangle, Search, ChevronDown, ChevronRight, BookOpen, Pencil, X, Tag, Eye, ScanEye } from "lucide-react";
+import { Plus, Trash2, Check, Printer, Info, AlertTriangle, Search, ChevronDown, ChevronRight, BookOpen, Pencil, X, Tag, Eye, ScanEye, Camera } from "lucide-react";
 import { useTable } from "../hooks/useTable";
 import { useAuth } from "../AuthContext";
 import ChiHaLavorato from "./ChiHaLavorato";
 import { supabase } from "../supabaseClient";
+import { uploadAttachment, getAttachmentUrl } from "../hooks/useAttachment";
 import { stampaHtml, anteprimaHtml, stampaEtichetta as stampaCartellino, anteprimaEtichetta as anteprimaCartellino, formatoEtichetta, formatoEtichettaVendita } from "../utils/etichetta";
 
 // Preparazioni e cartellino (tracciabilità interna).
@@ -47,6 +48,62 @@ const cartellinoDi = (p) => ({
 });
 
 const oggi = () => new Date().toISOString().slice(0, 10);
+
+const FUNZIONE_LETTURA = "clever-responder";
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+// Due riduzioni diverse della stessa foto, e non e' un capriccio.
+// Alla lettura automatica serve il dettaglio: il lotto e' stampato a getto
+// d'inchiostro in caratteri piccoli, e sotto i 2000 px si perde. Alla prova da
+// mostrare a un controllo bastano 1200 px, che pesano un quarto: le foto
+// restano in archivio per anni, e lo spazio si paga.
+function ridimensiona(file, lato, qualita) {
+  return new Promise((risolvi, rifiuta) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const scala = Math.min(1, lato / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scala);
+      canvas.height = Math.round(img.height * scala);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      risolvi(canvas);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rifiuta(new Error("Immagine non leggibile")); };
+    img.src = url;
+  }).then((canvas) => ({ canvas, qualita }));
+}
+
+async function fotoPerLettura(file) {
+  const { canvas } = await ridimensiona(file, 2000, 0.85);
+  return { data: canvas.toDataURL("image/jpeg", 0.85).split(",")[1], media_type: "image/jpeg" };
+}
+
+async function fotoDaConservare(file) {
+  const { canvas } = await ridimensiona(file, 1200, 0.75);
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.75));
+  return new File([blob || file], "confezione.jpg", { type: "image/jpeg" });
+}
+
+// Il lotto sulle confezioni e' scritto in mille modi: "L 25A3", "L.25A3",
+// "LOTTO 25A3", "25-A3". Per decidere se due lotti sono lo stesso si guardano
+// solo lettere e cifre.
+const soloSegni = (s) => (s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const normNome = (s) => (s || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// La foto di una confezione gia' salvata. L'indirizzo dello storage e' a
+// scadenza, quindi si chiede ogni volta che la scheda si apre.
+function FotoConfezione({ path, titolo }) {
+  const [url, setUrl] = useState(null);
+  React.useEffect(() => { let vivo = true; if (path) getAttachmentUrl(path).then((u) => { if (vivo) setUrl(u); }); return () => { vivo = false; }; }, [path]);
+  if (!url) return <span className="none-label">Caricamento foto…</span>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" title={titolo || "Apri la foto"}>
+      <img src={url} alt={titolo || "Confezione"} className="foto-confezione" />
+    </a>
+  );
+}
 const oraAdesso = () => new Date().toTimeString().slice(0, 5);
 
 function fmtData(iso) {
@@ -444,6 +501,7 @@ export default function Preparazioni() {
   const { items: prodotti } = useTable("products", company?.id);
   const { items: ricette, reload: reloadRicette } = useTable("preparation_recipes", company?.id);
   const { items: prodottiRicetta, reload: reloadProdottiRicetta } = useTable("recipe_products", company?.id);
+  const { items: fotoConfezioni, reload: reloadFoto } = useTable("preparation_photos", company?.id);
 
   const [apertoForm, setApertoForm] = useState(false);
   const [nome, setNome] = useState("");
@@ -459,6 +517,11 @@ export default function Preparazioni() {
   // e senza il quale dal prodotto finito si risale alle materie prime solo a
   // memoria.
   const [semilavorati, setSemilavorati] = useState([]);
+  // Le foto delle confezioni scattate per questa preparazione, in attesa del
+  // salvataggio. Vivono qui e non nel database finche' la preparazione non
+  // esiste: una foto appesa a niente non si sa a chi appartiene.
+  const [fotoPendenti, setFotoPendenti] = useState([]);
+  const [letturaFoto, setLetturaFoto] = useState(false);
   const [quantitaKg, setQuantitaKg] = useState("");
   const [pezzi, setPezzi] = useState("");
   const [operatore, setOperatore] = useState(() => (company?.haccp_manager || "").trim());
@@ -600,13 +663,84 @@ export default function Preparazioni() {
     setNome(""); setData(oggi()); setOra(oraAdesso()); setConservazione("frigo"); setGiorni("");
     setIngredienti(""); setFormati([]); setLottiScelti([]); setSemilavorati([]); setAllergeni([]); setTracce([]); setNote("");
     setQuantitaKg(""); setPezzi(""); setOperatore(""); setRicettaId(""); setTuttiILotti(false);
+    setFotoPendenti((f) => { f.forEach((x) => x.anteprima && URL.revokeObjectURL(x.anteprima)); return []; });
     setCercaLotto(""); setErrore(""); setApertoForm(false);
+  };
+
+  // Fotografa la confezione di un ingrediente.
+  //
+  // Non crea l'arrivo merci: lo CERCA. Un'etichetta dice chi ha prodotto
+  // l'alimento, non da chi lo hai comprato, e il passo indietro dell'art. 18
+  // del Reg. CE 178/2002 chiede proprio quello. Se la foto creasse l'arrivo,
+  // il registro direbbe che la farina viene dal mulino quando in realta' e'
+  // arrivata da un grossista: una tracciabilita' che non porta a nessuno.
+  //
+  // Quando il lotto non si trova, la foto resta lo stesso, segnata come non
+  // collegata: e' la prova che quel prodotto era in mano all'operatore, ed e'
+  // proprio il caso in cui serve di piu'.
+  const scattaConfezione = async (e) => {
+    const file = e.target.files?.[0] || null;
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) { setErrore("Foto troppo grande (limite 8 MB)."); return; }
+    setLetturaFoto(true); setErrore("");
+    try {
+      const { data: b64, media_type } = await fotoPerLettura(file);
+      const { data, error } = await supabase.functions.invoke(FUNZIONE_LETTURA, {
+        body: { file_base64: b64, media_type, tipo: "etichetta", company_id: company?.id },
+      });
+      if (error) throw new Error(error.message || "Lettura non riuscita");
+      if (data?.errore) throw new Error(data.errore);
+
+      const lotto = (data?.lotto || "").trim();
+      const prodottoLetto = (data?.prodotto || "").trim();
+      const chiave = soloSegni(lotto);
+      const candidati = chiave ? arrivi.filter((a) => soloSegni(a.lot_number) === chiave) : [];
+      // Lo stesso lotto puo' comparire su due arrivi (consegne diverse dello
+      // stesso prodotto): a parita' di lotto vince quello col nome uguale.
+      const arrivo = candidati.length <= 1
+        ? candidati[0] || null
+        : candidati.find((a) => normNome(nomeProdotto(a.product_id)) === normNome(prodottoLetto)) || candidati[0];
+
+      const daConservare = await fotoDaConservare(file);
+      const anteprima = URL.createObjectURL(daConservare);
+      setFotoPendenti((f) => [...f, {
+        id: (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
+        file: daConservare, anteprima,
+        prodotto: prodottoLetto, lotto, scadenza: data?.scadenza || null,
+        arrivoId: arrivo?.id || null,
+        arrivoLabel: arrivo ? arrivoLabel(arrivo) : "",
+      }]);
+      if (arrivo && !lottiScelti.includes(arrivo.id)) setLottiScelti((l) => [...l, arrivo.id]);
+      if (!lotto) setErrore("Sulla confezione non e' stato letto nessun lotto: la foto resta allegata, ma spunta a mano il lotto giusto.");
+      else if (!arrivo) setErrore("Il lotto " + lotto + " non risulta fra gli arrivi registrati: la foto resta allegata, ma registra l'arrivo o spunta il lotto a mano.");
+    } catch (err) {
+      setErrore("Non sono riuscito a leggere la confezione (" + err.message + "). Puoi spuntare il lotto a mano.");
+    } finally {
+      setLetturaFoto(false);
+    }
+  };
+
+  const togliFoto = (id) => {
+    setFotoPendenti((f) => {
+      const via = f.find((x) => x.id === id);
+      if (via?.anteprima) URL.revokeObjectURL(via.anteprima);
+      return f.filter((x) => x.id !== id);
+    });
   };
 
   const salva = async () => {
     if (!nome.trim()) { setErrore("Manca il nome della preparazione."); return; }
     setBusy(true); setErrore("");
     try {
+      // Le foto si caricano PRIMA di creare la preparazione. Se il caricamento
+      // fallisce non e' stato scritto niente e l'errore si corregge riprovando;
+      // caricandole dopo, un errore lascerebbe una preparazione salvata e il
+      // modulo da rifare daccapo, cioe' una registrazione doppia.
+      const fotoCaricate = [];
+      for (const scatto of fotoPendenti) {
+        fotoCaricate.push({ ...scatto, path: await uploadAttachment(company.id, scatto.file) });
+      }
       const riga = await add({
         product_name: nome,
         production_date: data || oggi(),
@@ -645,6 +779,18 @@ export default function Preparazioni() {
         if (error) throw error;
         await reloadCollegamenti();
       }
+      if (fotoCaricate.length) {
+        const { error } = await supabase.from("preparation_photos").insert(fotoCaricate.map((x) => ({
+          company_id: company.id, preparation_id: riga.id,
+          attachment_path: x.path,
+          product_name: x.prodotto || null,
+          lot_number: x.lotto || null,
+          expiry_date: x.scadenza || null,
+          traceability_record_id: x.arrivoId || null,
+        })));
+        if (error) throw error;
+        await reloadFoto();
+      }
       await reload();
       azzera();
     } catch (err) {
@@ -668,6 +814,7 @@ export default function Preparazioni() {
     await reloadCollegamenti();
   };
 
+  const fotoDi = (preparazione) => fotoConfezioni.filter((x) => x.preparation_id === preparazione.id);
   const lottiDi = (preparazione) => collegamenti
     .filter((c) => c.preparation_id === preparazione.id && c.traceability_record_id)
     .map((c) => arrivi.find((a) => a.id === c.traceability_record_id))
@@ -817,6 +964,34 @@ export default function Preparazioni() {
                 </>
               )}
             </div>
+            <label className="file-drop" htmlFor="foto-confezione" style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }}>
+              <Camera size={15} />
+              <span>{letturaFoto ? "Lettura della confezione…" : "Fotografa la confezione di un ingrediente"}</span>
+              <input id="foto-confezione" type="file" accept="image/*" capture="environment"
+                onChange={scattaConfezione} hidden disabled={letturaFoto} />
+            </label>
+            {fotoPendenti.length > 0 && (
+              <div className="foto-elenco">
+                {fotoPendenti.map((x) => (
+                  <div key={x.id} className="foto-riga">
+                    <img src={x.anteprima} alt="" className="foto-confezione" />
+                    <div className="foto-dati">
+                      <strong>{x.prodotto || "Prodotto non letto"}</strong>
+                      <span>
+                        {x.lotto ? "Lotto " + x.lotto : "Lotto non leggibile"}
+                        {x.scadenza ? " · scad. " + fmtData(x.scadenza) : ""}
+                      </span>
+                      {x.arrivoId
+                        ? <span className="foto-ok"><Check size={12} /> collegata a: {x.arrivoLabel}</span>
+                        : <span className="foto-ko"><AlertTriangle size={12} /> nessun arrivo con questo lotto</span>}
+                    </div>
+                    <button type="button" className="icon-btn" onClick={() => togliFoto(x.id)} title="Togli questa foto">
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             {arrivi.length === 0 ? (
               <p className="range-hint">Nessun arrivo merci registrato: puoi comunque salvare la preparazione e collegare i lotti più avanti.</p>
             ) : (
@@ -1025,6 +1200,28 @@ export default function Preparazioni() {
                       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
                         {lotti.map((a) => <li key={a.id} style={{ padding: "3px 0" }}>{arrivoLabel(a)}</li>)}
                       </ul>
+                    )}
+                    {fotoDi(p).length > 0 && (
+                      <div style={{ marginTop: 8 }}>
+                        <span className="sub">Confezioni fotografate: </span>
+                        <div className="foto-elenco">
+                          {fotoDi(p).map((x) => (
+                            <div key={x.id} className="foto-riga">
+                              <FotoConfezione path={x.attachment_path} titolo={x.product_name || "Confezione"} />
+                              <div className="foto-dati">
+                                <strong>{x.product_name || "Prodotto non letto"}</strong>
+                                <span>
+                                  {x.lot_number ? "Lotto " + x.lot_number : "Lotto non leggibile"}
+                                  {x.expiry_date ? " · scad. " + fmtData(x.expiry_date) : ""}
+                                </span>
+                                {!x.traceability_record_id && (
+                                  <span className="foto-ko">non collegata a un arrivo registrato</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
                     {semi.length > 0 && (
                       <div style={{ marginTop: 6 }}>
