@@ -710,15 +710,33 @@ export default function Preparazioni() {
         prodotto: prodottoLetto, lotto, scadenza: data?.scadenza || null,
         arrivoId: arrivo?.id || null,
         arrivoLabel: arrivo ? arrivoLabel(arrivo) : "",
+        tracciamento: null,
       }]);
       if (arrivo && !lottiScelti.includes(arrivo.id)) setLottiScelti((l) => [...l, arrivo.id]);
       if (!lotto) setErrore("Sulla confezione non e' stato letto nessun lotto: la foto resta allegata, ma spunta a mano il lotto giusto.");
-      else if (!arrivo) setErrore("Il lotto " + lotto + " non risulta fra gli arrivi registrati: la foto resta allegata, ma registra l'arrivo o spunta il lotto a mano.");
+      else if (!arrivo) setErrore("Il lotto " + lotto + " non e' fra gli arrivi registrati in Cardine. Se e' scritto sul documento del fornitore va bene cosi': dillo sulla riga della foto.");
     } catch (err) {
       setErrore("Non sono riuscito a leggere la confezione (" + err.message + "). Puoi spuntare il lotto a mano.");
     } finally {
       setLetturaFoto(false);
     }
+  };
+
+  const dichiaraPendente = (id, scelta) => {
+    setFotoPendenti((f) => f.map((x) => (x.id === id ? { ...x, tracciamento: x.tracciamento === scelta ? null : scelta } : x)));
+  };
+
+  // La stessa dichiarazione su una foto gia' salvata. Si puo' sempre cambiare
+  // idea: l'OSA ritrova la bolla, e la riga deve poterlo dire.
+  const dichiaraSalvata = async (foto, scelta) => {
+    const nuovo = foto.tracciamento === scelta ? null : scelta;
+    const { error } = await supabase.from("preparation_photos").update({
+      tracciamento: nuovo,
+      tracciamento_da: nuovo ? (foto.tracciamento_da || null) : null,
+      tracciamento_il: nuovo ? new Date().toISOString() : null,
+    }).eq("id", foto.id);
+    if (error) { setErrore("Non sono riuscito a salvare la dichiarazione: " + error.message); return; }
+    await reloadFoto();
   };
 
   const togliFoto = (id) => {
@@ -787,6 +805,9 @@ export default function Preparazioni() {
           lot_number: x.lotto || null,
           expiry_date: x.scadenza || null,
           traceability_record_id: x.arrivoId || null,
+          tracciamento: x.tracciamento || null,
+          tracciamento_da: x.tracciamento ? (operatore.trim() || null) : null,
+          tracciamento_il: x.tracciamento ? new Date().toISOString() : null,
         })));
         if (error) throw error;
         await reloadFoto();
@@ -981,9 +1002,25 @@ export default function Preparazioni() {
                         {x.lotto ? "Lotto " + x.lotto : "Lotto non leggibile"}
                         {x.scadenza ? " · scad. " + fmtData(x.scadenza) : ""}
                       </span>
-                      {x.arrivoId
-                        ? <span className="foto-ok"><Check size={12} /> collegata a: {x.arrivoLabel}</span>
-                        : <span className="foto-ko"><AlertTriangle size={12} /> nessun arrivo con questo lotto</span>}
+                      {x.arrivoId ? (
+                        <span className="foto-ok"><Check size={12} /> collegata a: {x.arrivoLabel}</span>
+                      ) : (
+                        <>
+                          <span>non fra gli arrivi registrati</span>
+                          <div className="chi-nomi" style={{ margin: "2px 0 0" }}>
+                            <button type="button"
+                              className={"chi-nome" + (x.tracciamento === "documento" ? " attivo" : "")}
+                              onClick={() => dichiaraPendente(x.id, "documento")}>
+                              è sulla bolla
+                            </button>
+                            <button type="button"
+                              className={"chi-nome" + (x.tracciamento === "da_registrare" ? " attivo" : "")}
+                              onClick={() => dichiaraPendente(x.id, "da_registrare")}>
+                              da registrare
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                     <button type="button" className="icon-btn" onClick={() => togliFoto(x.id)} title="Togli questa foto">
                       <X size={14} />
@@ -1215,7 +1252,31 @@ export default function Preparazioni() {
                                   {x.expiry_date ? " · scad. " + fmtData(x.expiry_date) : ""}
                                 </span>
                                 {!x.traceability_record_id && (
-                                  <span className="foto-ko">non collegata a un arrivo registrato</span>
+                                  <>
+                                    {x.tracciamento === "documento" && (
+                                      <span className="foto-ok">
+                                        <Check size={12} /> lotto sul documento del fornitore
+                                        {x.tracciamento_da ? " — dichiarato da " + x.tracciamento_da : ""}
+                                        {x.tracciamento_il ? " il " + fmtData(String(x.tracciamento_il).slice(0, 10)) : ""}
+                                      </span>
+                                    )}
+                                    {x.tracciamento === "da_registrare" && (
+                                      <span className="foto-ko"><AlertTriangle size={12} /> da registrare in Arrivo merci</span>
+                                    )}
+                                    {!x.tracciamento && <span>non fra gli arrivi registrati</span>}
+                                    <div className="chi-nomi" style={{ margin: "2px 0 0" }}>
+                                      <button type="button"
+                                        className={"chi-nome" + (x.tracciamento === "documento" ? " attivo" : "")}
+                                        onClick={() => dichiaraSalvata(x, "documento")}>
+                                        è sulla bolla
+                                      </button>
+                                      <button type="button"
+                                        className={"chi-nome" + (x.tracciamento === "da_registrare" ? " attivo" : "")}
+                                        onClick={() => dichiaraSalvata(x, "da_registrare")}>
+                                        da registrare
+                                      </button>
+                                    </div>
+                                  </>
                                 )}
                               </div>
                             </div>
