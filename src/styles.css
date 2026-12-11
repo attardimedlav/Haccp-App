@@ -788,3 +788,10 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .foto-dati span { color: #6E7C73; }
 .foto-ok { display: flex; align-items: center; gap: 4px; color: #2F6F4E !important; }
 .foto-ko { display: flex; align-items: center; gap: 4px; color: #B3432E !important; }
+
+/* Giorni da spiegare: una riga per giorno vuoto, con le risposte possibili.
+   I pulsanti sono gli stessi dei nomi in «chi ha lavorato»: si toccano e
+   basta, e sono abbastanza grandi per un telefono. */
+.spiega-riga { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 10px 2px; }
+.spiega-giorno { min-width: 108px; font-size: 13px; color: #1B2A22; }
+.spiega-riga select { font: inherit; font-size: 12.5px; padding: 6px 9px; border: 1px solid #D8DED6; border-radius: 8px; background: #fff; color: #1B2A22; }
