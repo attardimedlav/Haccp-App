@@ -32,7 +32,16 @@ self.addEventListener("push", function (event) {
     icon: "/icon-192.png",
     badge: "/favicon-32.png",
     tag: dati.tag || "cardine",
-    renotify: false,
+    // Con un `tag` una notifica nuova SOSTITUISCE quella vecchia dello stesso
+    // tipo: giusto, altrimenti dopo una settimana di assenza la tendina ne
+    // avrebbe sette uguali. Ma senza `renotify` la sostituzione avviene in
+    // silenzio, e chi non stava guardando lo schermo non se ne accorge: e'
+    // successo alla prima prova.
+    renotify: true,
+    // Resta finche' non la si tocca. Un promemoria che dice «registra le
+    // temperature» e' una cosa da fare, non una notizia che scorre via.
+    requireInteraction: true,
+    vibrate: [200, 100, 200],
     data: { url: dati.url || "/" }
   }));
 });
