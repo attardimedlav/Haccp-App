@@ -9,6 +9,7 @@ import { fotoInFirma } from "../utils/firmaImmagine";
 import { getSubscriptionStatus, pillClassFor } from "../subscriptionStatus";
 import { GIORNI } from "../utils/chiusure";
 import Attrezzature from "./Attrezzature";
+import AvvisiPush from "./AvvisiPush";
 import Sanificanti from "./Sanificanti";
 import PianoPulizie from "./PianoPulizie";
 import PreparazioneManuale from "./PreparazioneManuale";
@@ -1493,6 +1494,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
             <button type="button" className="btn-primary" onClick={() => downloadReminderICS(datiCalendario)}>
               <Download size={16} /> Scarica promemoria (.ics)
             </button>
+            <AvvisiPush />
             <p className="range-hint">
               Gli avvisi nascono dai dati di questa azienda: la periodicità del giro infestanti, le
               fasce del piano di pulizia, le vasche, il piano analitico e le manutenzioni già
