@@ -65,17 +65,57 @@ export function ultimaPulizia(riga, registrazioni) {
 
 // Stato di una riga del piano: mai eseguita, in ritardo di N giorni,
 // da fare oggi, oppure in regola fino a una certa data.
-export function statoRiga(riga, registrazioni) {
+// Il terzo argomento e' il giorno da cui l'azienda e' obbligata a registrare
+// (`companies.registrations_start`).
+//
+// Senza, una riga mai registrata era rossa dal primo istante: un cliente
+// configurato stamattina apriva la Panoramica e trovava tutto in ritardo.
+// Dichiarare in ritardo chi non e' ancora partito non e' solo scorretto,
+// insegna a ignorare gli avvisi — compresi quelli veri. La regola esisteva
+// gia' per i controlli analitici: «mai eseguito non e' un ritardo», il
+// termine decorre dall'inizio.
+//
+// Tre casi, quando la riga non e' mai stata registrata:
+//   inizio assente  -> l'azienda non ha ancora cominciato: niente rosso, e
+//                      `daAvvisare` la lascia fuori perche' filtra pill-alert
+//   inizio passato da meno della frequenza -> in regola, c'e' ancora tempo
+//   inizio passato da piu' della frequenza -> in ritardo davvero
+export function statoRiga(riga, registrazioni, inizio) {
   const ultima = ultimaPulizia(riga, registrazioni);
   const giorni = Math.max(1, Number(riga.frequency_days) || 1);
   if (!ultima) {
+    const dal = soloData(inizio);
+    if (!dal) {
+      return {
+        riga: riga,
+        ultima: null,
+        scadenza: null,
+        ritardo: null,
+        cls: "pill-warn",
+        label: "Registrazioni non ancora iniziate",
+      };
+    }
+    const entro = new Date(dal.getTime() + giorni * GIORNO);
+    const adesso = new Date();
+    adesso.setHours(0, 0, 0, 0);
+    const restano = Math.ceil((entro - adesso) / GIORNO);
+    if (restano < 0) {
+      return {
+        riga: riga,
+        ultima: null,
+        scadenza: entro,
+        ritardo: -restano,
+        cls: "pill-alert",
+        label: "Mai registrata, scaduta da " + (-restano) + (-restano === 1 ? " giorno" : " giorni"),
+      };
+    }
     return {
       riga: riga,
       ultima: null,
-      scadenza: null,
-      ritardo: null,
-      cls: "pill-alert",
-      label: "Mai registrata",
+      scadenza: entro,
+      ritardo: 0,
+      cls: restano === 0 ? "pill-warn" : "pill-ok",
+      label: restano === 0 ? "Da registrare oggi" : "Mai registrata, da fare entro il " + fmtData(entro),
     };
   }
   const fatta = soloData(ultima.created_at);
@@ -109,10 +149,10 @@ export function statoRiga(riga, registrazioni) {
 // Tutte le righe attive con il loro stato, le scoperte per prime: in
 // Panoramica e nel pannello si guarda quello che manca, non quello che è
 // a posto.
-export function statoPiano(piano, registrazioni) {
+export function statoPiano(piano, registrazioni, inizio) {
   return (piano || [])
     .filter(function (r) { return r.active !== false; })
-    .map(function (r) { return statoRiga(r, registrazioni || []); })
+    .map(function (r) { return statoRiga(r, registrazioni || [], inizio); })
     .sort(function (a, b) {
       const pa = a.cls === "pill-alert" ? 0 : a.cls === "pill-warn" ? 1 : 2;
       const pb = b.cls === "pill-alert" ? 0 : b.cls === "pill-warn" ? 1 : 2;
@@ -154,8 +194,8 @@ export function righeValide(piano, azienda) {
 export const SOGLIA_AVVISO_GIORNI = 7;
 
 // Le sole voci su cui ha senso avvisare, già in ritardo.
-export function daAvvisare(piano, registrazioni) {
-  return statoPiano(piano, registrazioni).filter(function (s) {
+export function daAvvisare(piano, registrazioni, inizio) {
+  return statoPiano(piano, registrazioni, inizio).filter(function (s) {
     return Number(s.riga.frequency_days) >= SOGLIA_AVVISO_GIORNI && s.cls === "pill-alert";
   });
 }
@@ -163,8 +203,8 @@ export function daAvvisare(piano, registrazioni) {
 // Riassunto per area, che è il modo in cui serve alla Panoramica: una riga
 // per area invece di dieci, con il ritardo peggiore e quante operazioni
 // sono scoperte.
-export function riassuntoPerArea(piano, registrazioni) {
-  const stati = daAvvisare(piano, registrazioni);
+export function riassuntoPerArea(piano, registrazioni, inizio) {
+  const stati = daAvvisare(piano, registrazioni, inizio);
   const mappa = new Map();
   stati.forEach(function (s) {
     const area = s.riga.area;
