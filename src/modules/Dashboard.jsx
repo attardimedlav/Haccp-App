@@ -1,7 +1,8 @@
 import React from "react";
 import { Thermometer, SprayCan, Bug, AlertTriangle, CheckCircle2, Droplet, FolderOpen, HardHat, Award, Stethoscope, Wrench, GraduationCap, Truck, Flame, BookOpen, CalendarOff, FlaskConical, ClipboardX } from "lucide-react";
 import { useTable } from "../hooks/useTable";
-import { chiusuraOggi, fuoriServizioDelGiorno, descrizionePeriodo } from "../utils/chiusure";
+import { chiusuraOggi, fuoriServizioDelGiorno, descrizionePeriodo, fmtGiorno, MOTIVI_CHIUSURA } from "../utils/chiusure";
+import { AREA_AUTOCONTROLLO } from "./NonConformita";
 import { useAuth } from "../AuthContext";
 import { WATER_TANK_CONTROL_TYPE } from "./AcquePotabili";
 import { PLAN_TYPE } from "./Documenti";
@@ -80,6 +81,12 @@ function GrigliaHome({ gruppi, conteggi, onApri }) {
 
 export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   const { company, updateCompany, soloLettura } = useAuth();
+  // Il giorno che l'OSA sta spiegando nel riquadro «Giorni da spiegare», e
+  // il motivo scelto se dichiara che era chiuso.
+  const [spiega, setSpiega] = React.useState("");
+  const [motivoChiusura, setMotivoChiusura] = React.useState(MOTIVI_CHIUSURA[3]);
+  const [spiegaBusy, setSpiegaBusy] = React.useState("");
+  const [spiegaErrore, setSpiegaErrore] = React.useState("");
   // Di default il modulo HACCP è attivo: lo consideriamo spento solo se è
   // stato esplicitamente disattivato in Configurazione (valore false).
   const showHaccp = company?.active_haccp !== false;
@@ -192,6 +199,74 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   // cominciato niente.
   const registrazioniDal = company?.registrations_start || null;
   const nonIniziato = !registrazioniDal;
+
+  // --- Giorni da spiegare --------------------------------------------
+  //
+  // Una giornata senza nessuna registrazione non si riempie da sola, e non
+  // deve. Far scrivere «chiuso» all'app perche' nessuno ha compilato
+  // significa affermare un fatto che nessuno ha verificato: in ispezione un
+  // registro vuoto e' una registrazione omessa, un registro che dichiara
+  // chiuso un giorno in cui il locale era aperto e' un documento falso, e si
+  // smonta con uno scontrino o una bolla di consegna con quella data.
+  //
+  // Quello che l'app puo' fare e' non lasciare che il buco passi
+  // inosservato: elenca i giorni vuoti e chiede a chi c'era di dire cos'e'
+  // successo. La risposta la da' l'OSA, e resta scritta.
+  //
+  // Un giorno esce dall'elenco quando e' spiegato, in uno qualsiasi dei
+  // modi: una chiusura che lo copre, il giorno di riposo settimanale, una
+  // non conformita' con quella data, oppure una registrazione che compare.
+  const giorniDaSpiegare = (() => {
+    if (!showHaccp || !registrazioniDal) return [];
+    const inizio = new Date(registrazioniDal + "T00:00:00");
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
+    const fuori = [];
+    // Oggi non si conta: la giornata non e' finita.
+    for (let i = 1; i <= 30; i += 1) {
+      const g = new Date(base.getTime() - i * 86400000);
+      if (g < inizio) break;
+      const iso = g.toLocaleDateString("sv-SE");
+      if (chiusuraOggi(chiusure.items, company, iso)) continue;
+      if (temp.items.some((t) => String(t.created_at).slice(0, 10) === iso)) continue;
+      if (san.items.some((x) => String(x.created_at).slice(0, 10) === iso)) continue;
+      if (nonConformita.items.some((n) => String(n.detected_date || "").slice(0, 10) === iso)) continue;
+      fuori.push(iso);
+    }
+    return fuori;
+  })();
+
+  const dichiaraChiuso = async (iso) => {
+    setSpiegaBusy(iso); setSpiegaErrore("");
+    try {
+      await chiusure.add({ start_date: iso, end_date: iso, reason: motivoChiusura, note: null });
+      await chiusure.reload();
+      setSpiega("");
+    } catch (e) {
+      setSpiegaErrore("Non sono riuscito a registrare la chiusura: " + e.message);
+    } finally {
+      setSpiegaBusy("");
+    }
+  };
+
+  const dichiaraNonEseguito = async (iso) => {
+    setSpiegaBusy(iso); setSpiegaErrore("");
+    try {
+      await nonConformita.add({
+        area: AREA_AUTOCONTROLLO,
+        description: "Nessuna registrazione effettuata nella giornata del " + fmtGiorno(iso) +
+          ": controlli non eseguiti. Da completare con l'azione correttiva adottata.",
+        detected_date: iso,
+        responsible: (company?.haccp_manager || "").trim() || null,
+      });
+      await nonConformita.reload();
+      setSpiega("");
+    } catch (e) {
+      setSpiegaErrore("Non sono riuscito ad aprire la non conformità: " + e.message);
+    } finally {
+      setSpiegaBusy("");
+    }
+  };
   const lateChecks = (chiusa || nonIniziato) ? [] : lateChecksTutti;
   const deviations = showHaccp ? temp.items.filter((i) => !isTempInRange(i, units.items)).length : 0;
   const pestAlerts = showHaccp ? pest.items.filter((i) => i.outcome === "tracce").length : 0;
@@ -739,6 +814,59 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
               Da oggi si registra
             </button>
           )}
+        </div>
+      )}
+      {giorniDaSpiegare.length > 0 && (
+        <div className="compliance-banner" style={{ marginBottom: 10 }}>
+          <div className="compliance-row compliance-row-warn" style={{ cursor: "default" }}>
+            <CalendarOff size={15} color="#8A6514" />
+            <span className="compliance-text">
+              <strong>
+                {giorniDaSpiegare.length === 1
+                  ? "Un giorno senza registrazioni"
+                  : giorniDaSpiegare.length + " giorni senza registrazioni"}
+              </strong>
+              {" — in ispezione un giorno vuoto è un controllo non fatto. Dichiara cos'è successo: la spiegazione resta nel registro e il giorno esce da questo elenco."}
+            </span>
+          </div>
+          {giorniDaSpiegare.map((iso) => (
+            <div key={iso} className="spiega-riga">
+              <span className="spiega-giorno">{fmtGiorno(iso)}</span>
+              {spiega === iso ? (
+                <>
+                  <select value={motivoChiusura} onChange={(e) => setMotivoChiusura(e.target.value)}>
+                    {MOTIVI_CHIUSURA.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                  <button type="button" className="chi-nome attivo"
+                    disabled={spiegaBusy === iso} onClick={() => dichiaraChiuso(iso)}>
+                    {spiegaBusy === iso ? "…" : "conferma"}
+                  </button>
+                  <button type="button" className="chi-nome" onClick={() => setSpiega("")}>annulla</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="chi-nome" disabled={soloLettura}
+                    onClick={() => setSpiega(iso)}>era chiuso</button>
+                  <button type="button" className="chi-nome"
+                    disabled={soloLettura || spiegaBusy === iso}
+                    onClick={() => dichiaraNonEseguito(iso)}>
+                    {spiegaBusy === iso ? "…" : "non eseguito"}
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+          {spiegaErrore && (
+            <span className="file-error" style={{ margin: "0 10px 8px" }}>
+              <AlertTriangle size={13} /> {spiegaErrore}
+            </span>
+          )}
+          <p className="range-hint" style={{ margin: "0 10px 10px" }}>
+            Se il controllo è stato fatto ma non registrato, per ora apri «non eseguito» e scrivi
+            nell'azione correttiva che la registrazione era stata omessa: la registrazione tardiva,
+            con la data vera di inserimento, arriverà a breve. Non dichiarare chiuso un giorno in
+            cui il locale era aperto.
+          </p>
         </div>
       )}
       {chiusa && (

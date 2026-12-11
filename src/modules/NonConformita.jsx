@@ -5,7 +5,14 @@ import { useAuth } from "../AuthContext";
 import { uploadAttachment, getAttachmentUrl } from "../hooks/useAttachment";
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
-const NC_CATEGORIES = ["Cucina", "Sala", "Bagni", "Magazzino", "Attrezzature", "Frigoriferi", "Alimenti", "Allerta sanitaria"];
+// L'area di una non conformita' che riguarda il sistema di autocontrollo
+// stesso — tipicamente una giornata senza registrazioni. Esportata perche'
+// la Panoramica apre non conformita' di questo tipo dal riquadro «Giorni da
+// spiegare», e due stringhe uguali scritte in due file prima o poi
+// diventano due stringhe diverse.
+export const AREA_AUTOCONTROLLO = "Autocontrollo";
+
+const NC_CATEGORIES = ["Cucina", "Sala", "Bagni", "Magazzino", "Attrezzature", "Frigoriferi", "Alimenti", "Allerta sanitaria", AREA_AUTOCONTROLLO];
 
 function AttachmentLink({ path }) {
   const [url, setUrl] = useState(null);
