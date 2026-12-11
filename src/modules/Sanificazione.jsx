@@ -134,7 +134,7 @@ export default function Sanificazione() {
   };
 
   const inRitardo = righe
-    .map((r) => statoRiga(r, items))
+    .map((r) => statoRiga(r, items, company?.registrations_start))
     .filter((s) => s.cls === "pill-alert" && Number(s.riga.frequency_days) >= SOGLIA_AVVISO_GIORNI);
 
   const quoteGiorno = righe.filter((r) => Number(r.frequency_days) === 1);
@@ -219,7 +219,7 @@ export default function Sanificazione() {
               <ul className="dish-list">
                 {diFascia.map((riga) => {
                   const log = fattoOggi(riga);
-                  const stato = statoRiga(riga, items);
+                  const stato = statoRiga(riga, items, company?.registrations_start);
                   const periodica = Number(riga.frequency_days) >= SOGLIA_AVVISO_GIORNI;
                   const scaduta = periodica && stato.cls === "pill-alert";
                   return (

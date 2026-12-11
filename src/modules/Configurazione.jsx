@@ -127,6 +127,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
   const [pastiProntiEsterni, setPastiProntiEsterni] = useState(false);
   const [rteProduction, setRteProduction] = useState(false);
   const [closingWeekdays, setClosingWeekdays] = useState([]);
+  const [registrationsStart, setRegistrationsStart] = useState("");
   const [reminderHour, setReminderHour] = useState(8);
   // La seconda fascia: le temperature si leggono all'apertura, le pulizie si
   // registrano alla chiusura. Con un orario solo una delle due arriva sempre
@@ -277,6 +278,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
       setPastiProntiEsterni(!!company.pasti_pronti_esterni);
       setRteProduction(!!company.rte_production);
       setClosingWeekdays(Array.isArray(company.closing_weekdays) ? company.closing_weekdays.map(Number) : []);
+      setRegistrationsStart(company.registrations_start ? String(company.registrations_start).slice(0, 10) : "");
       setReminderHour(Number(company.reminder_hour) || 8);
       setReminderHourEvening(Number(company.reminder_hour_evening) || 20);
       setLabelWidth(Number(company.label_width_mm) || 62);
@@ -345,6 +347,7 @@ export default function Configurazione({ onVai, subTabIniziale }) {
     pasti_pronti_esterni: pastiProntiEsterni,
     rte_production: rteProduction,
     closing_weekdays: closingWeekdays,
+    registrations_start: registrationsStart || null,
     reminder_hour: Number(reminderHour) || 8,
     reminder_hour_evening: Number(reminderHourEvening) || 20,
     label_width_mm: Math.max(10, Math.min(120, Number(labelWidth) || 62)),
@@ -926,6 +929,44 @@ export default function Configurazione({ onVai, subTabIniziale }) {
                         che il sistema sa gia', e che dimenticata lascia ogni
                         settimana un buco nel registro e una fila di avvisi il
                         giorno dopo. Si scrive qui una volta. */}
+                    {/* Da quando l'azienda e' obbligata a compilare le schede.
+                        Prima di questa data la Panoramica non chiede niente e non
+                        segnala ritardi: un cliente configurato stamattina trovava
+                        tutto il piano pulizie in rosso, e un avviso che dice il
+                        falso il primo giorno insegna a ignorare anche gli altri. */}
+                    <div style={{ marginTop: 12 }}>
+                      <p className="field-label" style={{ margin: "0 0 6px" }}>
+                        Inizio delle registrazioni
+                      </p>
+                      <div className="row-form" style={{ margin: 0, alignItems: "center" }}>
+                        <input
+                          type="date"
+                          value={registrationsStart}
+                          disabled={!isConsultant}
+                          onChange={(e) => setRegistrationsStart(e.target.value)}
+                          className="full-input"
+                          style={{ width: 170 }}
+                        />
+                        {isConsultant && !registrationsStart && (
+                          <button type="button" className="link-btn"
+                            onClick={() => setRegistrationsStart(new Date().toLocaleDateString("sv-SE"))}>
+                            da oggi
+                          </button>
+                        )}
+                        {isConsultant && registrationsStart && (
+                          <button type="button" className="link-btn"
+                            onClick={() => setRegistrationsStart("")}>
+                            non ancora iniziato
+                          </button>
+                        )}
+                      </div>
+                      <p className="range-hint">
+                        Il giorno da cui l'azienda si impegna a compilare le schede. Finché resta
+                        vuoto gli avvisi operativi — temperature del giorno, pulizie in ritardo,
+                        giri infestanti — restano sospesi, e la Panoramica mostra il pulsante per
+                        dichiarare l'inizio. Da quella data in poi i ritardi si contano da lì.
+                      </p>
+                    </div>
                     <div style={{ marginTop: 12 }}>
                       <p className="field-label" style={{ margin: "0 0 6px" }}>
                         Giorni di chiusura settimanale

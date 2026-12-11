@@ -79,7 +79,7 @@ function GrigliaHome({ gruppi, conteggi, onApri }) {
 }
 
 export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
-  const { company } = useAuth();
+  const { company, updateCompany, soloLettura } = useAuth();
   // Di default il modulo HACCP è attivo: lo consideriamo spento solo se è
   // stato esplicitamente disattivato in Configurazione (valore false).
   const showHaccp = company?.active_haccp !== false;
@@ -187,7 +187,12 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   // nomine, visite, fornitori, manuale — perche' quelli scadono lo
   // stesso e si possono sistemare anche a serranda abbassata.
   const chiusa = chiusuraOggi(chiusure.items, company);
-  const lateChecks = chiusa ? [] : lateChecksTutti;
+  // Da quando l'azienda e' obbligata a registrare. Finche' non c'e', la
+  // Panoramica non puo' dire che qualcosa e' in ritardo: non e' ancora
+  // cominciato niente.
+  const registrazioniDal = company?.registrations_start || null;
+  const nonIniziato = !registrazioniDal;
+  const lateChecks = (chiusa || nonIniziato) ? [] : lateChecksTutti;
   const deviations = showHaccp ? temp.items.filter((i) => !isTempInRange(i, units.items)).length : 0;
   const pestAlerts = showHaccp ? pest.items.filter((i) => i.outcome === "tracce").length : 0;
 
@@ -440,7 +445,7 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
     // Pulizie fuori frequenza, raggruppate per area: una riga per area con
     // il ritardo peggiore. Elencarle una per una coprirebbe le scadenze
     // serie sotto dieci voci di pulizie.
-    riassuntoPerArea(pianoAttivo, san.items).forEach((a) => haccpIssues.push({
+    riassuntoPerArea(pianoAttivo, san.items, registrazioniDal).forEach((a) => haccpIssues.push({
       key: "pulizie-" + a.area, tab: "sanificazione", icon: SprayCan,
       titolo: "Pulizie in ritardo — " + a.area,
       dettaglio: a.peggiore
@@ -679,7 +684,11 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   // registrazione del giorno o il recupero di una pulizia. Si riconoscono
   // dalla chiave, che e' gia' il loro identificativo.
   const OPERATIVO = /^(temp-oggi|pulizie-|infestanti-|vasca-|olio)/;
-  const haccpIssuesVisibili = chiusa
+  // Gli stessi avvisi che tacciono a locale chiuso tacciono anche prima che
+  // l'azienda abbia dichiarato di aver iniziato: in tutti e due i casi
+  // chiedono una cosa che oggi non si puo' pretendere. Restano quelli
+  // documentali — attestati, nomine, visite — che scadono comunque.
+  const haccpIssuesVisibili = (chiusa || nonIniziato)
     ? haccpIssues.filter((it) => !OPERATIVO.test(it.key))
     : haccpIssues;
 
@@ -715,6 +724,23 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
         </div>
       </div>
 
+      {showHaccp && nonIniziato && (
+        <div className="compliance-banner" style={{ marginBottom: 10 }}>
+          <div className="compliance-row compliance-row-warn" style={{ cursor: "default" }}>
+            <CalendarOff size={15} color="#8A6514" />
+            <span className="compliance-text">
+              <strong>Registrazioni non ancora iniziate</strong>
+              {" — finché non si dichiara il giorno di partenza, i controlli del giorno non sono richiesti e gli avvisi operativi restano sospesi. Da quel giorno in poi le schede vanno compilate."}
+            </span>
+          </div>
+          {!soloLettura && (
+            <button type="button" className="btn-primary" style={{ margin: "8px 10px 10px", alignSelf: "flex-start" }}
+              onClick={() => updateCompany({ registrations_start: new Date().toLocaleDateString("sv-SE") })}>
+              Da oggi si registra
+            </button>
+          )}
+        </div>
+      )}
       {chiusa && (
         <div className="compliance-banner" style={{ marginBottom: 10 }}>
           <button type="button" className="compliance-row compliance-row-warn" onClick={() => goTo("sanificazione")}>
