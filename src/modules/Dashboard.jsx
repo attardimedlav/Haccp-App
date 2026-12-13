@@ -101,11 +101,15 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   const vasche = useTable("water_tanks", company?.id);
   const water = useTable("water_controls", company?.id);
   const docs = useTable("haccp_documents", company?.id);
-  const workSafetyTutte = useTable("work_safety_appointments", company?.id);
-  const trainingsTutti = useTable("work_safety_trainings", company?.id);
-  const equipmentChecks = useTable("equipment_checks", company?.id);
-  const medicalVisitsTutte = useTable("medical_visits", company?.id);
-  const employeesTutti = useTable("employees", companyPersonale?.id); // il personale e' della societa'
+  const workSafetyTutte = useTable("work_safety_appointments", companyPersonale?.id);
+  const trainingsTutti = useTable("work_safety_trainings", companyPersonale?.id);
+  const equipmentChecks = useTable("equipment_checks", companyPersonale?.id);
+  const medicalVisitsTutte = useTable("medical_visits", companyPersonale?.id);
+  // Personale, incarichi, corsi e visite sono del DATORE DI LAVORO: con due
+  // stabilimenti legati stanno tutti sulla societa' madre. Leggerne una parte
+  // dalla figlia faceva comparire "incarichi non assegnati" sul punto vendita
+  // mentre le nomine c'erano, scritte sul laboratorio.
+  const employeesTutti = useTable("employees", companyPersonale?.id);
   const manutenzioni = useTable("maintenance_logs", company?.id);
   const fornitori = useTable("suppliers", company?.id);
   const olio = useTable("frying_oil_logs", company?.id);
@@ -117,7 +121,7 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   const referti = useTable("analysis_results", company?.id);
   const chiusure = useTable("company_closures", company?.id);
   const spegnimenti = useTable("equipment_downtime", company?.id);
-  const corsiHaccpTutti = useTable("training_records", company?.id);
+  const corsiHaccpTutti = useTable("training_records", companyPersonale?.id);
 
   // CHI NON È PIÙ IN FORZA NON PRODUCE AVVISI.
   //
