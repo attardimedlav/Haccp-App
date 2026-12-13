@@ -37,6 +37,13 @@ export function AuthProvider({ children }) {
   // La sede operativa dell'azienda di casa: due stabilimenti della stessa
   // societa' hanno la stessa ragione sociale, li distingue l'indirizzo.
   const [homeCompanySede, setHomeCompanySede] = useState("");
+  // Dipendenti, corsi, nomine e visite mediche sono del DATORE DI LAVORO, non
+  // dello stabilimento: una societa' con laboratorio e punto vendita ha due
+  // aziende in Cardine ma un solo organico. `companies.parent_company_id` lega
+  // lo stabilimento alla societa', e quei dati si leggono e si scrivono li'.
+  // Senza legame vale l'azienda stessa, quindi per tutti gli altri non cambia
+  // nulla.
+  const [companyPersonale, setCompanyPersonale] = useState(null);
   const [consultantCompanies, setConsultantCompanies] = useState([]); // aziende clienti accessibili come consulente
   // Le aziende concesse in piu' a un'utenza cliente: il secondo stabilimento
   // della stessa societa', con la sua registrazione sanitaria e il suo
@@ -55,6 +62,16 @@ export function AuthProvider({ children }) {
   // browser torna in primo piano su una scheda già aperta) senza mostrare la
   // schermata "Caricamento azienda…", che smonterebbe la pagina corrente e
   // farebbe tornare l'utente alla Panoramica.
+  // Risolve l'azienda su cui stanno i dati del personale: la societa' madre
+  // se lo stabilimento e' legato, altrimenti l'azienda stessa.
+  const caricaCompanyPersonale = async (row) => {
+    if (!row) { setCompanyPersonale(null); return; }
+    if (!row.parent_company_id) { setCompanyPersonale(row); return; }
+    const { data: padre } = await supabase
+      .from("companies").select("*").eq("id", row.parent_company_id).single();
+    setCompanyPersonale(padre || row);
+  };
+
   const loadCompany = useCallback(async (userId, { silent = false } = {}) => {
     if (!silent) setLoadingCompany(true);
     setError("");
@@ -127,6 +144,7 @@ export function AuthProvider({ children }) {
       .single();
 
     setCompany(companyRow || null);
+    await caricaCompanyPersonale(companyRow || null);
     selectedCompanyIdRef.current = companyRow?.id || null;
     writeSelectedCompanyId(companyRow?.id || null);
     if (ownCompanyId && companyRow && companyRow.id === ownCompanyId) {
@@ -189,6 +207,7 @@ export function AuthProvider({ children }) {
       .single();
     if (fetchError || !data) { setError("Non hai accesso a questa azienda."); return false; }
     setCompany(data);
+    await caricaCompanyPersonale(data);
     selectedCompanyIdRef.current = data.id;
     writeSelectedCompanyId(data.id);
     return true;
@@ -242,7 +261,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      session, company, homeCompanyId, homeCompanyName, homeCompanySede, consultantCompanies, extraCompanies, loadingCompany, error, soloLettura,
+      session, company, companyPersonale: companyPersonale || company, homeCompanyId, homeCompanyName, homeCompanySede, consultantCompanies, extraCompanies, loadingCompany, error, soloLettura,
       signIn, signOut, updateCompany, recoveryMode, requestPasswordReset, setNewPassword, switchCompany,
       // Ricarica l'elenco dei clienti senza smontare la pagina: serve dopo aver
       // aggiunto un'azienda, per vederla comparire subito nell'elenco.
