@@ -567,8 +567,16 @@ export function corpoManuale(dossier) {
       [
         par("Sistema di registrazione dell'autocontrollo", { bold: true, size: 26, after: 120, color: VERDE }),
         p("L'impresa tiene le registrazioni previste dal presente manuale con un sistema informatico online, accessibile agli addetti autorizzati da computer e da telefono. Il sistema conserva, insieme alle registrazioni, i documenti di trasporto e le fatture, le schede tecniche dei prodotti, gli attestati di formazione e gli allegati fotografici, con la data e l'ora di ogni inserimento."),
+        // La stessa data del capitolo 12.1, dalla stessa colonna. Questo
+        // riquadro e la procedura dicono le stesse cose in due file diversi:
+        // finche' e' cosi', chi tocca l'uno deve toccare anche l'altro.
+        ...(azienda?.registrations_start
+          ? [p("Le registrazioni sono tenute su supporto informatico a partire dal " +
+               String(azienda.registrations_start).slice(0, 10).split("-").reverse().join("/") +
+               ". Per il periodo precedente a tale data fanno fede le registrazioni effettuate sulla modulistica cartacea, conservate in azienda insieme al manuale.")]
+          : []),
         p("Le registrazioni sono messe a disposizione dell'Autorità di controllo in ogni momento: possono essere consultate a video oppure stampate su richiesta, con lo stesso valore delle schede cartacee."),
-        p("In caso di indisponibilità del sistema, di guasto del dispositivo o di mancanza di collegamento a internet, le registrazioni vengono eseguite sui moduli cartacei allegati al manuale, che l'impresa tiene stampati e disponibili in sede. Le annotazioni fatte su carta sono conservate insieme al manuale e riportate nel sistema informatico appena torna disponibile, indicando la data effettiva della rilevazione."),
+        p("In caso di indisponibilità del sistema, di guasto del dispositivo o di mancanza di collegamento a internet, le registrazioni vengono eseguite sui moduli cartacei allegati al manuale, che l'impresa tiene stampati e disponibili in sede. Le schede compilate in quei giorni sono conservate insieme al manuale e costituiscono la registrazione del periodo."),
         p("La mancanza del collegamento a internet non sospende l'obbligo di registrare: il controllo si esegue e si annota comunque.", { after: 0 }),
       ].join(""), W, { sfondo: "F1F4F0" }
     ))]));
