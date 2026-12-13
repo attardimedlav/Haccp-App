@@ -34,6 +34,9 @@ export function AuthProvider({ children }) {
   const [soloLettura, setSoloLettura] = useState(false);
   const [homeCompanyId, setHomeCompanyId] = useState(null); // l'azienda "propria" dell'utente (se dipendente/titolare)
   const [homeCompanyName, setHomeCompanyName] = useState("");
+  // La sede operativa dell'azienda di casa: due stabilimenti della stessa
+  // societa' hanno la stessa ragione sociale, li distingue l'indirizzo.
+  const [homeCompanySede, setHomeCompanySede] = useState("");
   const [consultantCompanies, setConsultantCompanies] = useState([]); // aziende clienti accessibili come consulente
   // Le aziende concesse in piu' a un'utenza cliente: il secondo stabilimento
   // della stessa societa', con la sua registrazione sanitaria e il suo
@@ -85,7 +88,7 @@ export function AuthProvider({ children }) {
     // prima, con la sola azienda di casa.
     const { data: pcRows } = await supabase
       .from("profile_companies")
-      .select("company_id, companies(id, name)")
+      .select("company_id, companies(id, name, sede_operativa)")
       .eq("profile_id", userId);
     const extraList = (pcRows || []).map((r) => r.companies).filter(Boolean);
     setExtraCompanies(extraList);
@@ -128,9 +131,11 @@ export function AuthProvider({ children }) {
     writeSelectedCompanyId(companyRow?.id || null);
     if (ownCompanyId && companyRow && companyRow.id === ownCompanyId) {
       setHomeCompanyName(companyRow.name || "");
+      setHomeCompanySede(companyRow.sede_operativa || companyRow.address || "");
     } else if (ownCompanyId) {
-      const { data: ownRow } = await supabase.from("companies").select("name").eq("id", ownCompanyId).single();
+      const { data: ownRow } = await supabase.from("companies").select("name, sede_operativa, address").eq("id", ownCompanyId).single();
       setHomeCompanyName(ownRow?.name || "");
+      setHomeCompanySede(ownRow?.sede_operativa || ownRow?.address || "");
     }
     if (!silent) setLoadingCompany(false);
   }, []);
@@ -237,7 +242,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      session, company, homeCompanyId, homeCompanyName, consultantCompanies, extraCompanies, loadingCompany, error, soloLettura,
+      session, company, homeCompanyId, homeCompanyName, homeCompanySede, consultantCompanies, extraCompanies, loadingCompany, error, soloLettura,
       signIn, signOut, updateCompany, recoveryMode, requestPasswordReset, setNewPassword, switchCompany,
       // Ricarica l'elenco dei clienti senza smontare la pagina: serve dopo aver
       // aggiunto un'azienda, per vederla comparire subito nell'elenco.

@@ -186,20 +186,22 @@ function ResponsabileLine({ tab, showHaccp, rsppNames, haccpManager, activeWorkS
 }
 
 function Shell() {
-  const { company, signOut, homeCompanyId, homeCompanyName, consultantCompanies, extraCompanies, switchCompany, soloLettura } = useAuth();
+  const { company, signOut, homeCompanyId, homeCompanyName, homeCompanySede, consultantCompanies, extraCompanies, switchCompany, soloLettura } = useAuth();
   const hasMultipleClients = consultantCompanies.length > 0;
 
   // Gli stabilimenti di questa utenza cliente: la sua azienda piu' quelle
   // concesse. Una societa' con laboratorio e punto vendita ha due aziende in
   // Cardine, perche' hanno due registrazioni sanitarie, ma un solo OSA.
   const aziendeCliente = homeCompanyId
-    ? [{ id: homeCompanyId, name: homeCompanyName || "La mia azienda" }, ...(extraCompanies || [])]
+    ? [{ id: homeCompanyId, name: homeCompanyName || "La mia azienda", sede_operativa: homeCompanySede }, ...(extraCompanies || [])]
     : [];
   // L'elenco contiene SEMPRE l'azienda aperta: una tendina che mostra un
   // valore diverso da quello attivo e' la trappola gia' pagata sull'RSPP.
   const opzioniAzienda = aziendeCliente.some((x) => x.id === company?.id)
     ? aziendeCliente
-    : [...aziendeCliente, { id: company?.id, name: company?.name }].filter((x) => x.id);
+    : [...aziendeCliente, { id: company?.id, name: company?.name, sede_operativa: company?.sede_operativa }].filter((x) => x.id);
+  // Nella tendina conta l'indirizzo: la ragione sociale e' identica.
+  const etichettaAzienda = (x) => x?.sede_operativa || x?.name || "Azienda";
   const piuStabilimenti = !hasMultipleClients && opzioniAzienda.length > 1;
 
   // La fascia «come consulente» vale solo per il consulente. Senza questa
@@ -439,13 +441,13 @@ function Shell() {
         {piuStabilimenti && (
           <div className="viewing-client-banner">
             <Building2 size={14} />
-            <span>Stai lavorando su <strong>{company?.name}</strong>.</span>
+            <span>Stai lavorando su:</span>
             <select
               value={company?.id || ""}
               onChange={(e) => switchCompany(e.target.value)}
               style={{ marginLeft: 8, font: "inherit", fontSize: 12.5, padding: "4px 8px", border: "1px solid #D8DED6", borderRadius: 7 }}
             >
-              {opzioniAzienda.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              {opzioniAzienda.map((x) => <option key={x.id} value={x.id}>{etichettaAzienda(x)}</option>)}
             </select>
           </div>
         )}
