@@ -342,6 +342,27 @@ function Shell() {
           <span className="brand-mark"><ShieldCheck size={16} /></span>
           <span className="brand-name">{company?.name || "Cardine"}</span>
         </div>
+        {/* Due stabilimenti della stessa societa' (laboratorio e punto vendita)
+            hanno la stessa ragione sociale: in tendina li distingue la sede. */}
+        {piuStabilimenti && (
+          <select
+            value={company?.id || ""}
+            onChange={(e) => switchCompany(e.target.value)}
+            aria-label="Stabilimento"
+            style={{
+              width: "100%", margin: "-6px 0 12px", font: "inherit", fontSize: 12,
+              padding: "7px 8px", borderRadius: 8, cursor: "pointer",
+              color: "#E8F0E9", background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.18)",
+            }}
+          >
+            {opzioniAzienda.map((x) => (
+              <option key={x.id} value={x.id} style={{ color: "#1B2A1F", background: "#fff" }}>
+                {etichettaAzienda(x)}
+              </option>
+            ))}
+          </select>
+        )}
         {!soloLettura && (
           <button className={"nav-item nav-item-settings-top" + (tab === SETTINGS_TAB.id ? " active" : "")} onClick={() => setTab(SETTINGS_TAB.id)}>
             <SETTINGS_TAB.icon size={16} /> {SETTINGS_TAB.label}
@@ -438,19 +459,6 @@ function Shell() {
         </button>
       </aside>
       <main className="content">
-        {piuStabilimenti && (
-          <div className="viewing-client-banner">
-            <Building2 size={14} />
-            <span>Stai lavorando su:</span>
-            <select
-              value={company?.id || ""}
-              onChange={(e) => switchCompany(e.target.value)}
-              style={{ marginLeft: 8, font: "inherit", fontSize: 12.5, padding: "4px 8px", border: "1px solid #D8DED6", borderRadius: 7 }}
-            >
-              {opzioniAzienda.map((x) => <option key={x.id} value={x.id}>{etichettaAzienda(x)}</option>)}
-            </select>
-          </div>
-        )}
         {isViewingClient && (
           <div className="viewing-client-banner">
             <span>Stai visualizzando i dati di <strong>{company.name}</strong> come consulente.</span>
