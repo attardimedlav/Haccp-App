@@ -35,6 +35,10 @@ export function AuthProvider({ children }) {
   const [homeCompanyId, setHomeCompanyId] = useState(null); // l'azienda "propria" dell'utente (se dipendente/titolare)
   const [homeCompanyName, setHomeCompanyName] = useState("");
   const [consultantCompanies, setConsultantCompanies] = useState([]); // aziende clienti accessibili come consulente
+  // Le aziende concesse in piu' a un'utenza cliente: il secondo stabilimento
+  // della stessa societa', con la sua registrazione sanitaria e il suo
+  // manuale. La sua azienda "di casa" resta `profiles.company_id`.
+  const [extraCompanies, setExtraCompanies] = useState([]);
   const [loadingCompany, setLoadingCompany] = useState(false);
   const [error, setError] = useState("");
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -75,8 +79,23 @@ export function AuthProvider({ children }) {
       .filter(Boolean);
     setConsultantCompanies(clientList);
 
+    // Gli stabilimenti in piu' concessi a questa utenza. La lettura e'
+    // consentita dalla policy sulle proprie righe; se la tabella non c'e'
+    // ancora o la query fallisce resta una lista vuota e tutto funziona come
+    // prima, con la sola azienda di casa.
+    const { data: pcRows } = await supabase
+      .from("profile_companies")
+      .select("company_id, companies(id, name)")
+      .eq("profile_id", userId);
+    const extraList = (pcRows || []).map((r) => r.companies).filter(Boolean);
+    setExtraCompanies(extraList);
+
     // Tutte le aziende a cui questo utente ha diritto di accedere.
-    const accessibleIds = [ownCompanyId, ...clientList.map((c) => c.id)].filter(Boolean);
+    const accessibleIds = [
+      ownCompanyId,
+      ...clientList.map((c) => c.id),
+      ...extraList.map((c) => c.id),
+    ].filter(Boolean);
 
     // Si riapre l'azienda su cui si stava lavorando, purché sia ancora fra
     // quelle a cui si ha accesso. Vale sia al rientro sulla scheda sia dopo un
@@ -218,7 +237,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      session, company, homeCompanyId, homeCompanyName, consultantCompanies, loadingCompany, error, soloLettura,
+      session, company, homeCompanyId, homeCompanyName, consultantCompanies, extraCompanies, loadingCompany, error, soloLettura,
       signIn, signOut, updateCompany, recoveryMode, requestPasswordReset, setNewPassword, switchCompany,
       // Ricarica l'elenco dei clienti senza smontare la pagina: serve dopo aver
       // aggiunto un'azienda, per vederla comparire subito nell'elenco.
