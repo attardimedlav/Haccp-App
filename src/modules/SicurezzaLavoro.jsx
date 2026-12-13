@@ -426,7 +426,9 @@ function AllegatoDvr({ item, isConsultant, companyId, onAggiorna, onElimina }) {
 }
 
 export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }) {
-  const { company, consultantCompanies } = useAuth();
+  // Il personale e' della societa', non dello stabilimento: con due punti
+  // vendita legati, questi dati stanno sull'azienda madre.
+  const { companyPersonale: company, consultantCompanies } = useAuth();
   // Organizzare un corso è lavoro del consulente: è lui che redige il progetto
   // formativo, mette il docente e firma gli attestati. Al cliente la scheda
   // resta visibile — i corsi fatti li deve poter esibire — ma il pulsante per

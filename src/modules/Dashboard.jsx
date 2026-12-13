@@ -80,7 +80,7 @@ function GrigliaHome({ gruppi, conteggi, onApri }) {
 }
 
 export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
-  const { company, updateCompany, soloLettura } = useAuth();
+  const { company, companyPersonale, updateCompany, soloLettura } = useAuth();
   // Il giorno che l'OSA sta spiegando nel riquadro «Giorni da spiegare», e
   // il motivo scelto se dichiara che era chiuso.
   const [spiega, setSpiega] = React.useState("");
@@ -105,7 +105,7 @@ export default function Dashboard({ goTo, openWorkSafety, gruppiHome = [] }) {
   const trainingsTutti = useTable("work_safety_trainings", company?.id);
   const equipmentChecks = useTable("equipment_checks", company?.id);
   const medicalVisitsTutte = useTable("medical_visits", company?.id);
-  const employeesTutti = useTable("employees", company?.id);
+  const employeesTutti = useTable("employees", companyPersonale?.id); // il personale e' della societa'
   const manutenzioni = useTable("maintenance_logs", company?.id);
   const fornitori = useTable("suppliers", company?.id);
   const olio = useTable("frying_oil_logs", company?.id);

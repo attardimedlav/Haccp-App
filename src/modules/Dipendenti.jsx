@@ -188,7 +188,9 @@ async function rinominaPersona({ companyId, employeeId, nomeVecchio, nome, cogno
 }
 
 export default function Dipendenti() {
-  const { company } = useAuth();
+  // Il personale e' della societa', non dello stabilimento: con due punti
+  // vendita legati, questi dati stanno sull'azienda madre.
+  const { companyPersonale: company } = useAuth();
   const { items, add, remove, update, loading, reload } = useTable("employees", company?.id);
   const { items: appointments, add: addAppointment, reload: reloadAppointments } = useTable("work_safety_appointments", company?.id);
   // Servono solo per contare i collegamenti prima di rinominare una persona.

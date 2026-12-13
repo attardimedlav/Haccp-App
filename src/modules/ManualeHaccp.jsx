@@ -36,7 +36,7 @@ function prossimaRevisione(items) {
 }
 
 export default function ManualeHaccp() {
-  const { company, consultantCompanies } = useAuth();
+  const { company, companyPersonale, consultantCompanies } = useAuth();
   const { items, add, remove, loading } = useTable("haccp_manuals", company?.id);
   // Gli impianti censiti servono ai moduli cartacei: una scheda M01 per ciascuno.
   const { items: impianti } = useTable("temperature_units", company?.id);
@@ -78,7 +78,7 @@ export default function ManualeHaccp() {
       // una riga puntinata da riempire a penna, mentre l'app li ha già in
       // Dipendenti. Un dato in un posto solo, e niente spazi vuoti in un
       // documento che si esibisce.
-      supabase.from("employees").select("*").eq("company_id", company.id).order("last_name"),
+      supabase.from("employees").select("*").eq("company_id", (companyPersonale || company).id).order("last_name"),
       supabase.from("cycle_templates").select("*").eq("sector", settore).eq("active", true).order("sort_order"),
       supabase.from("procedure_templates").select("*").eq("sector", settore).eq("active", true).order("sort_order"),
     ]);

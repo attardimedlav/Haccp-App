@@ -107,7 +107,9 @@ function fmtData(iso) {
 }
 
 export default function Formazione() {
-  const { company } = useAuth();
+  // Il personale e' della societa', non dello stabilimento: con due punti
+  // vendita legati, questi dati stanno sull'azienda madre.
+  const { companyPersonale: company } = useAuth();
   const { items, add, remove, loading } = useTable("training_records", company?.id);
   // Le persone sono le stesse della sezione sicurezza sul lavoro: qui si
   // leggono per scegliere chi ha fatto il corso, e chi non c'è si aggiunge
