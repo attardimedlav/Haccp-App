@@ -677,6 +677,18 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
     else if (pagina) setDocTitle("");
   }, [subTab]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dentro una pagina di ruolo l'incarico lo decide la pagina, non il lettore
+  // dell'attestato: quando il documento non viene riconosciuto il lettore
+  // torna "Altro", e l'incarico finiva registrato come "Altro" mentre la
+  // pagina diceva Preposto. La riga c'era ma la persona non compariva piu' da
+  // nessuna parte, e sembrava che il salvataggio non funzionasse.
+  const incaricoDaLettura = (letto) =>
+    (pagina?.ruoli && !pagina.ruoli.includes(letto)) ? pagina.ruoli[0] : letto;
+  const notaIncaricoForzato = (letto) =>
+    (pagina?.ruoli && !pagina.ruoli.includes(letto))
+      ? ` L'attestato non e' stato riconosciuto come corso da ${pagina.ruoli[0].toLowerCase()}: l'incarico resta ${pagina.ruoli[0]}, controlla il documento.`
+      : "";
+
   const openAddFor = (name) => {
     setAddingFor(name);
     setPersonName(name || "");
@@ -752,20 +764,20 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         // Un solo attestato: riempie il modulo che è già aperto.
         const r = righe[0];
         if (r.nome) setPersonName(r.nome);
-        setRole(r.incarico);
+        setRole(incaricoDaLettura(r.incarico));
         setIssueDate(r.data);
         setValidityYears(r.anni);
         setExpiryDate(r.scadenza);
-        setAvvisoLettura(`Letto dall'attestato: ${[r.nome, r.corso].filter(Boolean).join(" — ")}. Controlla incarico e validità prima di registrare.`);
+        setAvvisoLettura(`Letto dall'attestato: ${[r.nome, r.corso].filter(Boolean).join(" — ")}. Controlla incarico e validità prima di registrare.` + notaIncaricoForzato(r.incarico));
       } else if (righe.length === 1 && addingFor) {
         const r = righe[0];
-        setRole(r.incarico);
+        setRole(incaricoDaLettura(r.incarico));
         setIssueDate(r.data);
         setValidityYears(r.anni);
         setExpiryDate(r.scadenza);
-        setAvvisoLettura(`Letto dall'attestato: ${r.corso || "corso"}. Il nominativo resta ${addingFor}.`);
+        setAvvisoLettura(`Letto dall'attestato: ${r.corso || "corso"}. Il nominativo resta ${addingFor}.` + notaIncaricoForzato(r.incarico));
       } else {
-        setLettiDaAttestato(righe);
+        setLettiDaAttestato(righe.map((r) => ({ ...r, incarico: incaricoDaLettura(r.incarico) })));
         setAvvisoLettura(`Nel documento ci sono ${righe.length} attestati: controllali e registrali tutti insieme.`);
       }
     } catch (e2) {
