@@ -846,3 +846,35 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .documento-legale-riga .sub { width: 100%; font-size: 12px; color: #6E7C73; margin: 0; }
 .documento-legale-manca { border-color: #E3C9A8; background: #FBF6EE; }
 .documento-legale-riga .link-button { background: none; border: none; padding: 0; color: #2F6F4E; font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+
+/* ===== Firma sulla tavoletta =====
+   Il riquadro occupa tutto lo schermo perché la tavoletta grafica mappa
+   l'intera superficie sul monitor: con un riquadro piccolo, metà dei tratti
+   finirebbe fuori dal foglio. Portato dall'app di sorveglianza sanitaria,
+   dove è in uso con una Huion H420. */
+.firma-schermo { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #fff; display: flex; flex-direction: column; color-scheme: light; }
+.firma-schermo:not([open]) { display: none; }
+.firma-schermo::backdrop { background: #fff; }
+.firma-testa { padding: 10px 16px; border-bottom: 1px solid #e3e8e5; font-size: 15px; background: #f4f8f6; }
+.firma-area { position: relative; flex: 1; min-height: 0; background: #fff; }
+.firma-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.firma-guida { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: #ccd6d1; font-size: 56px; pointer-events: none; }
+.firma-linea { position: absolute; left: 8%; right: 8%; bottom: 22%; border-bottom: 2px solid #ccd6d1; pointer-events: none; }
+.firma-piede { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid #e3e8e5; background: #f4f8f6; }
+.firma-spazio { flex: 1; }
+.firma-nota { color: #6e7c73; font-size: 13px; }
+.firma-anteprima { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.firma-anteprima img { height: 48px; background: #fff; border: 1px solid #e3e8e5; border-radius: 6px; padding: 2px 6px; }
+
+/* ===== Informativa privacy consegnata al lavoratore ===== */
+.informativa-schermo { position: fixed; inset: 0; z-index: 60; background: rgba(28, 38, 33, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.informativa-foglio { background: #fff; border-radius: 12px; max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; padding: 22px 26px 0; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.informativa-titolo { margin: 0; font-size: 19px; color: #2F6F4E; }
+.informativa-norma { margin: 2px 0 10px; color: #6E7C73; font-size: 13px; }
+.informativa-chi { margin: 0 0 14px; font-weight: 600; }
+.informativa-h { margin: 16px 0 4px; font-size: 15px; color: #2F6F4E; }
+.informativa-p { margin: 0 0 8px; line-height: 1.5; text-align: justify; }
+.informativa-b { margin: 0 0 6px 10px; line-height: 1.5; text-align: justify; }
+.informativa-stato { margin: 14px 0 0; padding: 8px 10px; background: #F3F6F2; border: 1px solid #D8DED6; border-radius: 8px; font-size: 14px; }
+.informativa-piede { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 0; margin-top: 16px; background: #fff; border-top: 1px solid #E3E8E5; }
+@media (max-width: 640px) { .informativa-foglio { padding: 16px 16px 0; } .informativa-piede { flex-wrap: wrap; } }
