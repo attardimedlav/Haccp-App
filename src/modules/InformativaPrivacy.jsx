@@ -1,9 +1,9 @@
-import React, { useState } from "react";
-import { ShieldCheck, PenLine, Download } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ShieldCheck, PenLine, Printer } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { uploadAttachment } from "../hooks/useAttachment";
-import { base64DaBlob } from "../utils/firmaImmagine";
-import { scaricaInformativa } from "../utils/informativaLavoratoriDocx";
+import { getAttachmentUrl } from "../hooks/useAttachment";
 import FirmaPad from "./FirmaPad";
 import {
   TITOLO_INFORMATIVA, SOTTOTITOLO_INFORMATIVA, VERSIONE_INFORMATIVA,
@@ -86,31 +86,37 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
     }
   };
 
-  // La copia da lasciare al lavoratore. Se la firma c'e' la porta con se',
-  // altrimenti esce con lo spazio per firmare a penna: la tavoletta non e'
-  // sempre a portata di mano, e un'informativa consegnata su carta e firmata
-  // in fondo vale quanto l'altra.
-  const scarica = async () => {
-    setBusy(true);
-    setErrore("");
-    try {
-      let firmaBase64 = null;
-      if (firmata?.percorso_immagine) {
-        const { data } = await supabase.storage.from("attachments").download(firmata.percorso_immagine);
-        if (data) firmaBase64 = await base64DaBlob(data);
-      }
-      await scaricaInformativa(company || {}, {
-        nome,
-        firmaBase64,
-        data: firmata ? dataOra(firmata.firmato_il) : "",
-        impronta: firmata?.impronta_documento || "",
-      });
-    } catch (e) {
-      setErrore("Non sono riuscito a preparare la copia: " + (e.message || e));
-    } finally {
-      setBusy(false);
-    }
+  // La copia da lasciare al lavoratore: si stampa.
+  //
+  // Non un'immagine del testo dentro un PDF — che e' quello che si ottiene
+  // fotografando la pagina — ma la stampa vera del browser: testo nitido,
+  // selezionabile e cercabile, impaginato da solo. Chi stampa sceglie la
+  // stampante o "Salva come PDF"; il risultato e' identico a quello che il
+  // lavoratore ha appena letto e firmato, perche' e' la stessa pagina.
+  const stampa = () => {
+    document.body.classList.add("stampa-informativa");
+    const pulisci = () => {
+      document.body.classList.remove("stampa-informativa");
+      window.removeEventListener("afterprint", pulisci);
+    };
+    window.addEventListener("afterprint", pulisci);
+    window.print();
+    // Alcuni browser non emettono afterprint: la classe non deve restare
+    // appesa, o la pagina si vedrebbe storta al prossimo tentativo.
+    setTimeout(pulisci, 2000);
   };
+
+  // L'immagine della firma, per vederla nel foglio e averla nella stampa.
+  const [urlFirma, setUrlFirma] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    if (aperta && firmata?.percorso_immagine) {
+      getAttachmentUrl(firmata.percorso_immagine).then((u) => { if (vivo) setUrlFirma(u); });
+    } else {
+      setUrlFirma(null);
+    }
+    return () => { vivo = false; };
+  }, [aperta, firmata?.percorso_immagine]);
 
   const blocchi = aperta ? testoInformativaLavoratori(company || {}) : [];
 
@@ -130,7 +136,7 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
         <ShieldCheck size={14} />
       </button>
 
-      {aperta && (
+      {aperta && createPortal(
         <div className="informativa-schermo" role="dialog" aria-label={TITOLO_INFORMATIVA}>
           <div className="informativa-foglio">
             <h3 className="informativa-titolo">{TITOLO_INFORMATIVA}</h3>
@@ -143,22 +149,30 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
               : <p key={i} className="informativa-p">{b.x}</p>,
             )}
 
+            {firmata && urlFirma && (
+              <div className="informativa-firma">
+                <p className="informativa-p" style={{ marginBottom: 4 }}>Per ricevuta, il lavoratore:</p>
+                <img src={urlFirma} alt={"Firma di " + nome} />
+                <p className="firma-nota">{nome} — {dataOra(firmata.firmato_il)}</p>
+              </div>
+            )}
+
             {firmata && (
-              <p className="informativa-stato">
+              <p className="informativa-stato no-print">
                 Ricevuta firmata il {dataOra(firmata.firmato_il)} sulla versione {firmata.versione}
                 {daRifare && " — il testo è cambiato, va riconsegnata"}.
               </p>
             )}
-            {errore && <p className="file-error">{errore}</p>}
+            {errore && <p className="file-error no-print">{errore}</p>}
 
-            <div className="informativa-piede">
+            <div className="informativa-piede no-print">
               <span className="firma-nota">
                 Versione {VERSIONE_INFORMATIVA}. Firmando si registra la data e l'impronta di questo testo.
               </span>
               <span className="firma-spazio" />
               <button className="btn-secondary" onClick={() => setAperta(false)} disabled={busy}>Chiudi</button>
-              <button className="btn-secondary" onClick={scarica} disabled={busy}>
-                <Download size={14} /> Copia per il lavoratore
+              <button className="btn-secondary" onClick={stampa} disabled={busy}>
+                <Printer size={14} /> Stampa o salva in PDF
               </button>
               {!soloLettura && (!firmata || daRifare) && (
                 <button className="btn-primary" onClick={() => setFirmando(true)} disabled={busy}>
@@ -167,7 +181,8 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {firmando && (
