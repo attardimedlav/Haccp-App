@@ -32,6 +32,7 @@ import ArchivioFirme from "./modules/ArchivioFirme";
 import Manutenzione from "./modules/Manutenzione";
 import AcquaFiltrata from "./modules/AcquaFiltrata";
 import ControlliAnalitici from "./modules/ControlliAnalitici";
+import AccettazioneLegale, { useDocumentiDaAccettare, aziendaLegale } from "./modules/AccettazioneLegale";
 import { getSubscriptionStatus, isSubscriptionBlocked, getBannerTier } from "./subscriptionStatus";
 
 const MAIN_TABS = [
@@ -316,6 +317,28 @@ function Shell() {
   const bannerWhen = showSubBanner
     ? (subStatus.diffDays === 0 ? "scade OGGI" : subStatus.diffDays === 1 ? "scade DOMANI" : `scade tra ${subStatus.diffDays} giorni`)
     : "";
+
+  // Finche' il cliente non ha accettato i documenti contrattuali nella
+  // versione in vigore, l'applicazione non si apre. L'accettazione la presta
+  // lui con la propria utenza: il consulente non puo' farla al posto suo, ed
+  // e' per questo che la schermata non compare mai a chi entra come
+  // consulente.
+  const legale = useDocumentiDaAccettare(aziendaLegale(company), !hasMultipleClients && !soloLettura);
+  // Si aspetta l'esito della lettura prima di aprire: senza, l'applicazione
+  // comparirebbe per mezzo secondo e poi verrebbe coperta dalla schermata.
+  if (company && !hasMultipleClients && !soloLettura && !legale.caricato) {
+    return <div className="loading-screen">Un momento…</div>;
+  }
+  if (legale.daAccettare.length > 0) {
+    return (
+      <AccettazioneLegale
+        documenti={legale.daAccettare}
+        company={company}
+        onFatto={legale.ricarica}
+        onEsci={signOut}
+      />
+    );
+  }
 
   return (
     <div className={"app" + (soloLettura ? " sola-lettura" : "")}>
