@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { ShieldCheck, PenLine } from "lucide-react";
+import { ShieldCheck, PenLine, Download } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { uploadAttachment } from "../hooks/useAttachment";
+import { base64DaBlob } from "../utils/firmaImmagine";
+import { scaricaInformativa } from "../utils/informativaLavoratoriDocx";
 import FirmaPad from "./FirmaPad";
 import {
   TITOLO_INFORMATIVA, SOTTOTITOLO_INFORMATIVA, VERSIONE_INFORMATIVA,
@@ -84,6 +86,32 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
     }
   };
 
+  // La copia da lasciare al lavoratore. Se la firma c'e' la porta con se',
+  // altrimenti esce con lo spazio per firmare a penna: la tavoletta non e'
+  // sempre a portata di mano, e un'informativa consegnata su carta e firmata
+  // in fondo vale quanto l'altra.
+  const scarica = async () => {
+    setBusy(true);
+    setErrore("");
+    try {
+      let firmaBase64 = null;
+      if (firmata?.percorso_immagine) {
+        const { data } = await supabase.storage.from("attachments").download(firmata.percorso_immagine);
+        if (data) firmaBase64 = await base64DaBlob(data);
+      }
+      await scaricaInformativa(company || {}, {
+        nome,
+        firmaBase64,
+        data: firmata ? dataOra(firmata.firmato_il) : "",
+        impronta: firmata?.impronta_documento || "",
+      });
+    } catch (e) {
+      setErrore("Non sono riuscito a preparare la copia: " + (e.message || e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const blocchi = aperta ? testoInformativaLavoratori(company || {}) : [];
 
   return (
@@ -129,6 +157,9 @@ export default function InformativaPrivacy({ item, company, firme = [], aggiungi
               </span>
               <span className="firma-spazio" />
               <button className="btn-secondary" onClick={() => setAperta(false)} disabled={busy}>Chiudi</button>
+              <button className="btn-secondary" onClick={scarica} disabled={busy}>
+                <Download size={14} /> Copia per il lavoratore
+              </button>
               {!soloLettura && (!firmata || daRifare) && (
                 <button className="btn-primary" onClick={() => setFirmando(true)} disabled={busy}>
                   <PenLine size={14} /> {busy ? "Registro…" : "Firma per ricevuta"}
