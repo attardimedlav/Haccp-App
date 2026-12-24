@@ -1669,7 +1669,16 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         <Paperclip size={15} /><span>{medFile ? medFile.name : "Allega giudizio di idoneità (PDF o immagine)"}</span>
         <input id={`med-file-${idSuffix}`} type="file" accept=".pdf,image/*" onChange={onMedFileChange} hidden />
       </label>
-      <input type="text" placeholder="Nota (opzionale)" value={medNote} onChange={(e) => setMedNote(e.target.value)} className="full-input" style={{ marginTop: 8 }} />
+      {/* Il giudizio di idoneita' e' l'unico dato sanitario che il datore di
+          lavoro puo' conoscere (artt. 25 e 41 D.Lgs. 81/08). Diagnosi,
+          patologie e dettaglio delle prescrizioni restano al medico
+          competente: qui l'avviso sta sotto l'allegato e sopra la nota,
+          perche' sono i due punti da cui entrerebbero. */}
+      <p className="sub" style={{ margin: "8px 0 0", fontSize: 12.5 }}>
+        Solo il <strong>giudizio di idoneità</strong>: idoneo, idoneo con prescrizioni, inidoneo.
+        Niente diagnosi, patologie o referti — restano al medico competente.
+      </p>
+      <input type="text" placeholder="Nota (es. mansione o sede della visita)" value={medNote} onChange={(e) => setMedNote(e.target.value)} className="full-input" style={{ marginTop: 8 }} />
       {medError && <span className="file-error"><AlertTriangle size={13} /> {medError}</span>}
       <div className="row-form" style={{ margin: "10px 0 0" }}>
         <button type="button" className="btn-primary" onClick={() => submitMedicalVisit()} disabled={medBusy || !medEmployeeName.trim() || !medVisitDate}>

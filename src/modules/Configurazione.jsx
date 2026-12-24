@@ -89,6 +89,89 @@ function addOneYear(dateStr) {
   return d.toISOString().slice(0, 10);
 }
 
+// I documenti contrattuali e il loro stato di accettazione.
+//
+// Dal 24/12/2026 l'accettazione la presta il cliente dalla schermata che
+// precede l'applicazione, e lascia una riga in `legal_acceptances` con la
+// versione del testo, la sua impronta, l'utenza e il momento. Qui si legge
+// soltanto: nessun pulsante per segnare come accettato, perche' un consulente
+// che spunta al posto del cliente e' esattamente il difetto che questo lavoro
+// ha tolto di mezzo.
+function DocumentiLegali({ company }) {
+  const [attivi, setAttivi] = useState([]);
+  const [accettazioni, setAccettazioni] = useState([]);
+  const [caricato, setCaricato] = useState(false);
+  const [apri, setApri] = useState(null);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      if (!company?.id) return;
+      try {
+        const [{ data: docs }, { data: acc }] = await Promise.all([
+          supabase.from("legal_documents")
+            .select("id, kind, version, title, body, published_on").eq("active", true),
+          supabase.from("legal_acceptances")
+            .select("document_id, accepted_at, accepted_name, accepted_email, clausole_specifiche, sha256")
+            // L'accettazione e' della societa': se questo e' un secondo
+            // stabilimento, sta sulla madre.
+            .eq("company_id", company.parent_company_id || company.id),
+        ]);
+        if (!vivo) return;
+        setAttivi(docs || []);
+        setAccettazioni(acc || []);
+      } catch (_e) { /* tabelle non ancora create: si mostra solo lo storico */ }
+      if (vivo) setCaricato(true);
+    })();
+    return () => { vivo = false; };
+  }, [company?.id]);
+
+  const data = (v) => (v ? new Date(v).toLocaleDateString("it-IT") : "");
+
+  return (
+    <div className="documenti-legali-elenco">
+      {attivi.map((d) => {
+        const a = accettazioni.find((x) => x.document_id === d.id);
+        return (
+          <div key={d.id} className={"documento-legale-riga" + (a ? "" : " documento-legale-manca")}>
+            <strong>{d.title}</strong>
+            <span>versione {d.version}</span>
+            {a ? (
+              <>
+                <span>— accettato il <strong>{data(a.accepted_at)}</strong></span>
+                <p className="sub">
+                  da {a.accepted_name || "utenza del cliente"}{a.accepted_email ? ` (${a.accepted_email})` : ""}
+                  {a.clausole_specifiche ? " · clausole degli artt. 1341-1342 approvate separatamente" : ""}
+                  {a.sha256 ? ` · impronta ${String(a.sha256).slice(0, 12)}…` : ""}
+                </p>
+              </>
+            ) : (
+              <p className="sub">
+                In attesa di accettazione: comparirà al cliente al primo accesso.
+              </p>
+            )}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setApri(apri === d.id ? null : d.id)}
+            >
+              {apri === d.id ? "chiudi" : "leggi il testo"}
+            </button>
+            {apri === d.id && (
+              <div className="accettazione-legale-testo" style={{ width: "100%", marginTop: 8 }}>
+                <pre style={{ whiteSpace: "pre-wrap", font: "inherit", margin: 0 }}>{d.body}</pre>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {caricato && attivi.length === 0 && (
+        <p className="sub">Nessun documento contrattuale pubblicato.</p>
+      )}
+    </div>
+  );
+}
+
 export default function Configurazione({ onVai, subTabIniziale }) {
   const { company, updateCompany, error, homeCompanyId, consultantCompanies } = useAuth();
   const [name, setName] = useState("");
@@ -675,21 +758,10 @@ export default function Configurazione({ onVai, subTabIniziale }) {
     }
   };
 
-  const markTosAccepted = async () => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    setBusy(true);
-    const ok = await updateCompany(buildPayload({ tos_accepted_at: todayStr }));
-    setBusy(false);
-    if (ok) { setTosAcceptedAt(todayStr); setSaved(true); setTimeout(() => setSaved(false), 2500); }
-  };
-
-  const markDpaSigned = async () => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    setBusy(true);
-    const ok = await updateCompany(buildPayload({ dpa_signed_at: todayStr }));
-    setBusy(false);
-    if (ok) { setDpaSignedAt(todayStr); setSaved(true); setTimeout(() => setSaved(false), 2500); }
-  };
+  // I due pulsanti che segnavano termini e atto di nomina come accettati sono
+  // stati tolti il 24/12/2026: accetta il cliente dalla sua schermata, e il
+  // consulente non puo' farlo al posto suo. Le due date restano in anagrafica
+  // come storico delle registrazioni precedenti.
 
   const subStatus = getSubscriptionStatus(company);
 
@@ -1393,57 +1465,22 @@ export default function Configurazione({ onVai, subTabIniziale }) {
             <fieldset className="config-group">
               <legend>Documenti legali</legend>
 
-              {!canManageSubscription && (
-                <p className="sub" style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-                  <Lock size={13} /> Questa sezione può essere modificata solo dal tuo consulente HACCP.
-                </p>
-              )}
+              <p className="sub" style={{ marginBottom: 10 }}>
+                L'atto di nomina a Responsabile del trattamento e le condizioni di servizio
+                vengono accettati dal titolare dell'azienda dalla schermata che compare al primo
+                accesso dopo la pubblicazione di una nuova versione. Qui si vede che cosa è stato
+                accettato, quando e da chi.
+              </p>
 
-              <div className="config-grid-2">
-                <label className="field-label">
-                  Termini di servizio accettati il
-                  <input
-                    type="date"
-                    value={tosAcceptedAt}
-                    onChange={(e) => setTosAcceptedAt(e.target.value)}
-                    className="full-input"
-                    disabled={!canManageSubscription}
-                  />
-                </label>
-                <label className="field-label">
-                  Accordo di nomina a Responsabile firmato il
-                  <input
-                    type="date"
-                    value={dpaSignedAt}
-                    onChange={(e) => setDpaSignedAt(e.target.value)}
-                    className="full-input"
-                    disabled={!canManageSubscription}
-                  />
-                </label>
-              </div>
+              <DocumentiLegali company={company} />
 
-              {canManageSubscription && (
-                <div className="row-form" style={{ margin: "12px 0 0" }}>
-                  {!tosAcceptedAt && (
-                    <button type="button" className="btn-primary" onClick={markTosAccepted} disabled={busy}>
-                      <CheckCircle2 size={15} /> Segna Termini come accettati oggi
-                    </button>
-                  )}
-                  {!dpaSignedAt && (
-                    <button type="button" className="btn-primary" onClick={markDpaSigned} disabled={busy}>
-                      <CheckCircle2 size={15} /> Segna Accordo come firmato oggi
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {(!tosAcceptedAt || !dpaSignedAt) && (
-                <p className="sub" style={{ marginTop: 10 }}>
-                  {!tosAcceptedAt && !dpaSignedAt
-                    ? "Termini di servizio e Accordo di nomina non ancora registrati per questa azienda."
-                    : !tosAcceptedAt
-                    ? "Termini di servizio non ancora registrati per questa azienda."
-                    : "Accordo di nomina non ancora registrato per questa azienda."}
+              {(tosAcceptedAt || dpaSignedAt) && (
+                <p className="sub" style={{ marginTop: 12 }}>
+                  Registrazioni precedenti, annotate dal consulente:
+                  {tosAcceptedAt ? ` termini di servizio ${new Date(tosAcceptedAt).toLocaleDateString("it-IT")}` : ""}
+                  {tosAcceptedAt && dpaSignedAt ? "," : ""}
+                  {dpaSignedAt ? ` atto di nomina ${new Date(dpaSignedAt).toLocaleDateString("it-IT")}` : ""}.
+                  Restano come storico e vengono sostituite dall'accettazione del cliente.
                 </p>
               )}
             </fieldset>
