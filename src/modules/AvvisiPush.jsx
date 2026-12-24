@@ -80,10 +80,39 @@ export default function AvvisiPush() {
       }
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: chiaveInBytes(VAPID_PUBLIC),
-      });
+
+      // Tre tentativi, non uno.
+      //
+      // La prima chiamata parte spesso mentre il service worker si sta ancora
+      // insediando, e il servizio di notifica risponde con un errore secco
+      // ("Registration failed"). Premendo di nuovo funziona: e' successo il
+      // 24/12/2026 sul primo telefono che ha provato il dominio nuovo.
+      //
+      // Chi preme quel pulsante non e' un tecnico: legge una frase in inglese,
+      // conclude che non funziona e chiama il consulente. Riprovare da soli
+      // costa tre secondi e risparmia quella telefonata — e a gennaio quel
+      // pulsante lo premeranno diciotto aziende nello stesso giorno.
+      let sub = null;
+      let ultimo = null;
+      for (let tentativo = 0; tentativo < 3 && !sub; tentativo += 1) {
+        if (tentativo > 0) await new Promise((r) => setTimeout(r, 1500));
+        try {
+          // Una sottoscrizione puo' esistere gia' da un tentativo andato a
+          // meta': riusarla evita di chiederne una seconda per lo stesso
+          // dispositivo.
+          sub = (await reg.pushManager.getSubscription())
+            || (await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: chiaveInBytes(VAPID_PUBLIC),
+            }));
+        } catch (e) {
+          ultimo = e;
+          // Il permesso negato non migliora riprovando: inutile insistere.
+          if (e && e.name === "NotAllowedError") throw e;
+        }
+      }
+      if (!sub) throw ultimo || new Error("nessuna risposta dal servizio di notifica");
+
       const dati = sub.toJSON();
       const { error } = await supabase.from("push_subscriptions").upsert({
         company_id: company?.id,
@@ -95,7 +124,12 @@ export default function AvvisiPush() {
       if (error) throw error;
       setAttive(true);
     } catch (e) {
-      setErrore("Non sono riuscito ad attivare gli avvisi: " + (e.message || e));
+      // Il messaggio del browser e' in inglese e non dice niente a chi legge.
+      // Resta in coda, perche' a noi serve per capire; davanti ci va la sola
+      // cosa che la persona puo' fare.
+      setErrore("Non sono riuscito ad attivare gli avvisi. Riprova fra qualche "
+        + "secondo: spesso al secondo tentativo funziona. Se insiste, chiudi e "
+        + "riapri l'app. (" + (e.message || e) + ")");
     } finally {
       setBusy(false);
     }
