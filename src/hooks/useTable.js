@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../supabaseClient";
+import { removeAttachmentsIfUnused } from "./useAttachment";
 
 // Hook generico: legge le righe di una tabella per l'azienda attualmente
 // selezionata, e permette di aggiungerne, modificarne e cancellarne.
@@ -73,6 +74,14 @@ export function useTable(tableName, companyId) {
   useEffect(() => { primaLettura.current = true; }, [tableName, companyId]);
 
   const ultimoErrore = useRef("");
+
+  // Copia sempre aggiornata delle righe, per chi deve leggerle dentro una
+  // funzione che non vogliamo si ricrei a ogni variazione dell'elenco:
+  // remove() ha bisogno della riga prima di cancellarla, ma se dipendesse da
+  // "items" cambierebbe identita' a ogni rilettura, e un componente che la
+  // tenga fra le dipendenze di un effetto ricomincerebbe da capo ogni volta.
+  const itemsRef = useRef([]);
+  useEffect(() => { itemsRef.current = items; }, [items]);
 
   const reload = useCallback(async () => {
     if (!companyId) return;
@@ -152,13 +161,45 @@ export function useTable(tableName, companyId) {
   // Su cancellazione e modifica il vincolo su company_id vale come rete di
   // sicurezza: impedisce che un id rimasto in un elenco non aggiornato possa
   // toccare la riga di un'altra azienda.
+  //
+  // Cancellare la riga porta via anche i suoi allegati.
+  //
+  // Prima non succedeva, e il risultato era un archivio pieno di file che
+  // nessuno vedeva piu' ma che continuavano a occupare lo spazio del
+  // progetto: alla ricognizione del 24/12/2026, 116 file per 71 MB su 446,
+  // quasi tutti revisioni di manuale rigenerate e poi cancellate dall'elenco.
+  // Il difetto non stava nel modulo del manuale: stava qui, nella funzione
+  // che cancella le righe di TUTTI i moduli.
+  //
+  // L'ordine conta: prima si cancella la riga, poi si guardano i file. Al
+  // contrario, se la riga non si cancellasse (una policy che rifiuta, la rete
+  // che cade) avremmo tolto l'allegato a una riga ancora viva.
+  //
+  // I percorsi si leggono dalla copia in memoria della riga: dopo la
+  // cancellazione dal database non c'e' piu' niente da leggere. Si prendono
+  // tutte le colonne il cui nome contiene "path", che e' come l'app ha sempre
+  // chiamato i riferimenti ai file.
   const remove = useCallback(async (id) => {
+    const riga = itemsRef.current.find((r) => r && r.id === id);
+    const allegati = riga
+      ? Object.keys(riga)
+          .filter((k) => k.toLowerCase().includes("path"))
+          .map((k) => riga[k])
+          .filter((v) => typeof v === "string" && v.trim() !== "")
+      : [];
+
     const { error: deleteError } = await supabase
       .from(tableName)
       .delete()
       .eq("id", id)
       .eq("company_id", companyId);
     if (deleteError) { ultimoErrore.current = deleteError.message; setError(deleteError.message); return false; }
+
+    // La riga e' andata: da qui in poi nulla puo' far fallire la
+    // cancellazione. removeAttachmentsIfUnused non solleva e lascia stare i
+    // file che qualcun altro nomina ancora.
+    if (allegati.length) await removeAttachmentsIfUnused(allegati);
+
     await reload();
     annunciaScrittura(tableName);
     return true;
