@@ -877,4 +877,20 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .informativa-b { margin: 0 0 6px 10px; line-height: 1.5; text-align: justify; }
 .informativa-stato { margin: 14px 0 0; padding: 8px 10px; background: #F3F6F2; border: 1px solid #D8DED6; border-radius: 8px; font-size: 14px; }
 .informativa-piede { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 12px 0; margin-top: 16px; background: #fff; border-top: 1px solid #E3E8E5; }
+.informativa-firma { margin: 18px 0 0; }
+.informativa-firma img { display: block; height: 20mm; max-width: 70mm; object-fit: contain; }
 @media (max-width: 640px) { .informativa-foglio { padding: 16px 16px 0; } .informativa-piede { flex-wrap: wrap; } }
+
+/* La stampa dell'informativa.
+   Il foglio e' appeso al body (createPortal) proprio per questo: in stampa
+   si nasconde tutto il resto e resta solo lui, senza ombre, senza barre di
+   scorrimento e senza i bottoni. Il risultato e' un PDF con il testo vero —
+   nitido, selezionabile, cercabile — non la fotografia di una pagina. */
+@media print {
+  body.stampa-informativa > *:not(.informativa-schermo) { display: none !important; }
+  body.stampa-informativa .informativa-schermo { position: static; inset: auto; background: #fff; padding: 0; display: block; }
+  body.stampa-informativa .informativa-foglio { max-width: none; max-height: none; overflow: visible; box-shadow: none; border-radius: 0; padding: 0; }
+  body.stampa-informativa .informativa-h { break-after: avoid; }
+  body.stampa-informativa .informativa-p, body.stampa-informativa .informativa-b { break-inside: avoid; }
+  body.stampa-informativa .informativa-firma { break-inside: avoid; }
+}
