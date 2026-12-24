@@ -7,6 +7,7 @@ import { supabase } from "../supabaseClient";
 import { SECURITY_ROLE_OPTIONS } from "./Organigramma";
 import { DATORE_ROLES } from "./SicurezzaLavoro";
 import { inForza, cessati } from "../utils/dipendenti";
+import InformativaPrivacy from "./InformativaPrivacy";
 import { generateNominaAttachment, findRlsName, findDatoreName } from "../utils/nominaTemplates";
 
 // Verifica di un codice fiscale. NON lo genera: il codice fiscale vero lo
@@ -196,6 +197,9 @@ export default function Dipendenti() {
   // Servono solo per contare i collegamenti prima di rinominare una persona.
   const { items: medicalVisits, reload: reloadVisits } = useTable("medical_visits", company?.id);
   const { items: trainingRecords, reload: reloadCorsi } = useTable("training_records", company?.id);
+  // Le ricevute dell'informativa privacy: una lettura sola per tutta la
+  // pagina, invece di una per riga.
+  const { items: firme, add: aggiungiFirma } = useTable("firme_lavoratore", company?.id);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [taxCode, setTaxCode] = useState("");
@@ -504,6 +508,7 @@ export default function Dipendenti() {
                     )}
                     {item.job_role && <span className="log-unit">{item.job_role}</span>}
                     {item.department && <span className="log-note">{item.department}</span>}
+                    <InformativaPrivacy item={item} company={company} firme={firme} aggiungi={aggiungiFirma} />
                     <button className="icon-btn" onClick={() => apriModifica(item)}
                       aria-label="Modifica nome e mansione"><Pencil size={14} /></button>
                     {/* Cessare non e' eliminare: la riga resta, con tutto il suo
