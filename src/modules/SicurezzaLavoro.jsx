@@ -14,6 +14,24 @@ import { generateNominaAttachment, findRlsName, findDatoreName } from "../utils/
 import { inForza, nomiCessati, nonCessato } from "../utils/dipendenti";
 import FascicoloSicurezza from "./FascicoloSicurezza";
 
+// Il giudizio di idoneita' alla mansione (art. 41 c. 6 D.Lgs. 81/08).
+//
+// Valori chiusi, gli stessi ammessi dal vincolo sulla colonna
+// medical_visits.giudizio: aggiungerne uno qui senza aggiungerlo la' fa
+// respingere il salvataggio dal database.
+//
+// Non esiste una voce per il MOTIVO dell'inidoneita', e non va aggiunta: la
+// diagnosi e' coperta dal segreto professionale (art. 25) e il datore di
+// lavoro non puo' conoscerla. Il campo dice che cosa il lavoratore puo' fare,
+// non perche'.
+export const GIUDIZI = [
+  { id: "idoneo", label: "Idoneo alla mansione", cls: "pill-ok" },
+  { id: "idoneo_con_prescrizioni", label: "Idoneo con prescrizioni", cls: "pill-warn" },
+  { id: "inidoneo_temporaneo", label: "Inidoneo temporaneamente", cls: "pill-alert" },
+  { id: "inidoneo_permanente", label: "Inidoneo in modo permanente", cls: "pill-alert" },
+];
+export const etichettaGiudizio = (id) => GIUDIZI.find((g) => g.id === id) || null;
+
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const FUNZIONE_LETTURA = "clever-responder";
 
@@ -1491,6 +1509,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
   const [medExpiryDate, setMedExpiryDate] = useState("");
   const [medFile, setMedFile] = useState(null);
   const [medNote, setMedNote] = useState("");
+  const [medGiudizio, setMedGiudizio] = useState("");
   const [medError, setMedError] = useState("");
   const [mcOpen, setMcOpen] = useState(false);
   const [mcName, setMcName] = useState("");
@@ -1512,7 +1531,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
 
   const resetCampiVisita = () => {
     setMedVisitDate(""); setMedValidityYears(""); setMedExpiryDate("");
-    setMedFile(null); setMedNote(""); setMedError("");
+    setMedFile(null); setMedNote(""); setMedGiudizio(""); setMedError("");
     document.querySelectorAll('input[id^="med-file-"]').forEach((i) => { i.value = ""; });
   };
 
@@ -1630,6 +1649,7 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         validity_years: medValidityYears === "" ? null : Number(medValidityYears),
         expiry_date: medExpiryDate || null,
         attachment_path,
+        giudizio: medGiudizio || null,
         note: medNote,
       });
       setMedEmployeeName(""); setMedJobRole("");
@@ -1665,6 +1685,17 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
           <input type="date" value={medExpiryDate} onChange={(e) => setMedExpiryDate(e.target.value)} />
         </label>
       </div>
+      {/* Il giudizio in un campo a scelta chiusa, non nella nota.
+          Finche' era testo libero ci si affidava alla disciplina di chi
+          compila; con quattro voci il dato e' quello che il datore puo'
+          conoscere, e nulla di piu'. La quinta voce non esiste apposta: il
+          PERCHE' di un'inidoneita' resta al medico competente. */}
+      <label className="field-label" style={{ margin: "0 0 8px" }}>Giudizio di idoneità
+        <select value={medGiudizio} onChange={(e) => setMedGiudizio(e.target.value)}>
+          <option value="">— non indicato —</option>
+          {GIUDIZI.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+        </select>
+      </label>
       <label className="file-drop" htmlFor={`med-file-${idSuffix}`}>
         <Paperclip size={15} /><span>{medFile ? medFile.name : "Allega giudizio di idoneità (PDF o immagine)"}</span>
         <input id={`med-file-${idSuffix}`} type="file" accept=".pdf,image/*" onChange={onMedFileChange} hidden />
@@ -1813,6 +1844,11 @@ export default function SicurezzaLavoro({ subTab, setSubTab, onVaiAiDipendenti }
         <div className="traccia-meta">
           <span className="doc-type-tag">Visita del {fmtDate(item.visit_date)}</span>
           {conScadenza && info && <span className={"pill " + info.cls}>{info.label}</span>}
+          {etichettaGiudizio(item.giudizio) && (
+            <span className={"pill " + etichettaGiudizio(item.giudizio).cls}>
+              {etichettaGiudizio(item.giudizio).label}
+            </span>
+          )}
           <button className="icon-btn" onClick={() => removeMedicalVisit(item.id)} aria-label="Elimina visita"><Trash2 size={14} /></button>
         </div>
         {item.note && <p className="pest-note">{item.note}</p>}
